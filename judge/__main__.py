@@ -1,0 +1,90 @@
+"""Dedicated judge process. No host-language execution path exists in the API."""
+import argparse
+import os
+import sys
+import time
+from uuid import uuid4
+
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from .sandbox import InfrastructureError, run_case, verify
+
+
+def grade(job, image, renew):
+    deadline = time.monotonic() + 30
+    cases = [] if job["mode"] == "sample" else None
+    verdict = "sample_passed" if cases is not None else "accepted"
+    if not job["fixtures"]:
+        raise InfrastructureError("empty suite")
+    for case in job["fixtures"]:
+        if not renew():
+            raise InfrastructureError("lease unavailable")
+        if time.monotonic() >= deadline:
+            return "time_limit", cases
+        outcome, value = run_case(image, job["source"], case["input"], case["expected"], deadline)
+        if cases is not None:
+            result = {"caseId": case["id"], "outcome": outcome}
+            if outcome in ("passed", "wrong_answer"):
+                result["actual"] = value
+            cases.append(result)
+        if outcome != "passed" and verdict in ("accepted", "sample_passed"):
+            verdict = outcome
+    return verdict, cases
+
+
+def serve(image, dsn):
+    worker = uuid4()
+    with psycopg.connect(dsn, autocommit=True, row_factory=dict_row,
+                         connect_timeout=5, options="-c statement_timeout=5000") as db:
+        db.execute("SET ROLE judge_worker")
+        next_probe = 0
+        try:
+            while True:
+                if time.monotonic() >= next_probe:
+                    verify(image)
+                    next_probe = time.monotonic() + 60
+                db.execute("SELECT judge.reap()")
+                db.execute("SELECT judge.heartbeat(%s,%s)", (worker, image))
+                job = db.execute("SELECT * FROM judge.claim(%s)", (image,)).fetchone()
+                if job is None:
+                    time.sleep(1)
+                    continue
+                lease = (job["id"], job["token"])
+
+                def renew():
+                    return db.execute("SELECT judge.renew(%s,%s)", lease).fetchone()["renew"]
+
+                try:
+                    outcome, feedback = grade(job, image, renew)
+                except Exception:
+                    # A systemic runtime fault closes this worker until its supervisor restarts and probes.
+                    db.execute("SELECT judge.finish(%s,%s,'system_error',NULL)", lease)
+                    raise
+                db.execute("SELECT judge.finish(%s,%s,%s,%s)", (*lease, outcome,
+                           Jsonb(feedback) if feedback is not None else None))
+        finally:
+            db.execute("SELECT judge.offline(%s)", (worker,))
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Dedicated gVisor judge")
+    parser.add_argument("--verify", action="store_true", help="probe sandbox controls and exit")
+    args = parser.parse_args()
+    try:
+        if os.environ.get("JUDGE_DEDICATED_HOST") != "1":
+            raise InfrastructureError
+        image = os.environ["JUDGE_PYTHON_IMAGE"]
+        if args.verify:
+            verify(image)
+        else:
+            serve(image, os.environ["JUDGE_DATABASE_URL"])
+    except (Exception, KeyboardInterrupt):
+        print("Judge unavailable. Check dedicated host, sandbox policy, pinned image and database.", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

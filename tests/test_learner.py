@@ -1,0 +1,134 @@
+"""Exercise HTTP state changes against PostgreSQL, with a chosen authenticated owner."""
+import os
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import psycopg
+import pytest
+from psycopg import sql
+from psycopg.rows import dict_row
+
+from catalog_api.auth import current_owner, learner_db, write_owner
+from catalog_api.main import app
+
+BASE = "/api/v1"
+
+
+@pytest.fixture
+def accounts(db, client):
+    for path in sorted(Path("migrations").glob("*.sql"))[1:]:
+        db.execute(path.read_text())
+    users = [uuid4(), uuid4()]
+    db.execute(sql.SQL("INSERT INTO learner.account(id,display_name) VALUES ({},'One'),({},'Two')").format(
+        *(sql.Literal(v) for v in users)).as_string())
+    active = [users[0]]
+
+    def connection():
+        with psycopg.connect(db.dsn, row_factory=dict_row) as conn:
+            conn.execute("SET LOCAL ROLE learner_app")
+            conn.execute("SELECT set_config('learner.account_id',%s,true)", (str(active[0]),))
+            yield conn
+
+    def standalone():
+        from standalone_postgres import LearnerConnection
+        return LearnerConnection(db, active[0])
+
+    app.dependency_overrides.update({current_owner:lambda: active[0], write_owner:lambda: active[0],
+                                     learner_db:standalone if os.getenv("CATALOG_STANDALONE") else connection})
+    try:
+        yield active, users
+    finally:
+        for dep in (current_owner, write_owner, learner_db):
+            app.dependency_overrides.pop(dep, None)
+
+
+def test_draft_lifecycle_and_owner_isolation(client, accounts):
+    active, users = accounts
+    exercise = client.get(BASE + "/problems/quiet-spell").json()
+    path = f"{BASE}/me/drafts/{exercise['revisionId']}/python"
+    history = f"{BASE}/me/problems/{exercise['id']}/drafts"
+    assert client.get(path).status_code == 404
+    assert client.put(path, json={"source":"old"}).status_code == 428
+    created = client.put(path, headers={"If-None-Match":"*"}, json={"source":"one"})
+    assert created.status_code == 201 and created.headers["etag"] == '"1"'
+    assert client.put(path, headers={"If-None-Match":"*"}, json={"source":"lost"}).status_code == 412
+    for code in ("two", "three"):
+        got = client.get(path)
+        saved = client.put(path, headers={"If-Match":got.headers["etag"]}, json={"source":code})
+        assert saved.status_code == 200 and saved.json()["source"] == code
+    assert client.put(path, headers={"If-Match":'"1"'}, json={"source":"stale"}).status_code == 412
+    assert client.get(path).json()["source"] == "three"
+    assert client.get(history).json()["items"][0]["revisionId"] == exercise["revisionId"]
+    assert client.get(path).headers["cache-control"] == "private, no-store"
+    active[0] = users[1]
+    assert client.get(path).status_code == 404 and client.get(history).json()["items"] == []
+    assert client.put(path, headers={"If-Match":'"3"'}, json={"source":"foreign"}).status_code == 412
+    assert client.put(path, headers={"If-None-Match":"*"}, json={"source":"independent"}).status_code == 201
+    assert client.put(path, headers={"If-Match":'"1"'}, json={"source":"x"*32769}).status_code == 413
+    assert client.put(f"{BASE}/me/drafts/{uuid4()}/python", headers={"If-None-Match":"*"},
+                      json={"source":"missing"}).status_code == 404
+
+
+def test_guest_cannot_save(client):
+    response = client.put(f"{BASE}/me/drafts/{uuid4()}/python", headers={"If-None-Match":"*"}, json={"source":"x"})
+    assert response.status_code == 401
+
+
+def test_execution_workflow_and_shared_credit(client, accounts, db):
+    """Drive real API/queue transitions. The test controller supplies fixed verdicts."""
+    active, users = accounts
+    exercise = client.get(BASE + "/problems/quiet-spell").json()
+    image = "runtime/python@sha256:" + "e" * 64
+    draft = {"revisionId":exercise["revisionId"], "language":"python", "source":"print(0)"}
+    progress = BASE + "/me/tracks/sensor-basics/progress"
+
+    def enqueue(mode, key):
+        body = dict(draft, mode=mode)
+        if mode == "sample":
+            body["sampleCaseIds"] = [exercise["examples"][0]["id"]]
+        return client.post(BASE + "/executions", headers={"Idempotency-Key":str(key)}, json=body)
+
+    assert client.get(progress).json()["solved"] == 0
+    unavailable = enqueue("sample", uuid4())
+    assert unavailable.status_code == 503
+    assert client.get(BASE + "/me/executions").json()["items"] == []
+    db.execute(sql.SQL("SELECT judge.heartbeat({}, {})").format(sql.Literal(uuid4()), sql.Literal(image)).as_string())
+    for mode, outcome in (("sample","sample_passed"), ("submit","accepted"), ("submit","accepted")):
+        key = uuid4()
+        response = enqueue(mode, key)
+        assert response.status_code == 202, response.text
+        job = UUID(response.json()["id"])
+        assert enqueue(mode,key).json()["id"] == str(job)
+        claimed = db.scalar(sql.SQL("SELECT token FROM judge.claim({})").format(sql.Literal(image)).as_string())
+        assert claimed
+        assert db.scalar(sql.SQL("SELECT judge.finish({}, {}, {}, NULL)").format(
+            sql.Literal(job), sql.Literal(UUID(str(claimed))), sql.Literal(outcome)).as_string())
+        details = client.get(BASE + "/executions/" + str(job)).json()
+        assert details["verdict"] == outcome
+        if mode == "submit":
+            assert "cases" not in details
+        assert client.get(progress).json()["solved"] == (0 if mode == "sample" else 1)
+
+    history = client.get(BASE + "/me/executions").json()["items"]
+    assert len(history) == 3
+    assert client.get(BASE + "/executions/" + str(job) + "/source").json()["source"] == draft["source"]
+    db.execute("""BEGIN;
+        INSERT INTO catalog.track(slug,title,published_at) VALUES ('other','Another track',now());
+        INSERT INTO catalog.track_topic(track_id,topic_id,position)
+        SELECT t.id,topic.id,1 FROM catalog.track t CROSS JOIN catalog.topic topic WHERE t.slug='other';
+        INSERT INTO catalog.track_problem(track_id,problem_id,topic_id,position)
+        SELECT t.id,p.id,m.topic_id,1 FROM catalog.track t JOIN catalog.track_topic m ON m.track_id=t.id
+        CROSS JOIN catalog.problem p WHERE t.slug='other' AND p.slug='quiet-spell'; COMMIT;""")
+    assert client.get(BASE + "/me/tracks/other/progress").json()["solved"] == 1
+    active[0] = users[1]
+    assert client.get(progress).json()["solved"] == 0
+    assert client.get(BASE + "/me/executions").json()["items"] == []
+    assert client.get(BASE + "/executions/" + str(job)).status_code == 404
+    assert client.get(BASE + "/executions/" + str(job) + "/source").status_code == 404
+
+
+def test_oversized_json_rejected_before_decode(client):
+    response = client.post(BASE + "/executions", content=b"x"*262145,
+                           headers={"Content-Type":"application/json"})
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "source_too_large"

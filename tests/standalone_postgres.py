@@ -136,3 +136,27 @@ def standalone_client(standalone_db, monkeypatch):
             yield client
     finally:
         app.dependency_overrides.pop(snapshot, None)
+
+
+class LearnerConnection:
+    """Exercise a single learner statement as its actual RLS role in standalone PG."""
+    def __init__(self, db, account_id):
+        self.db = db
+        self.account_id = account_id
+
+    def execute(self, query, params=()):
+        if isinstance(params, dict):
+            bound = re.sub(r"%\((\w+)\)s", lambda m: sql.Literal(params[m[1]]).as_string(), query)
+        else:
+            values = iter(params)
+            bound = re.sub("%s", lambda _: sql.Literal(next(values)).as_string(), query)
+        if re.match(r"\s*(INSERT|DELETE|UPDATE)\b", bound, re.I) and not re.search(r"\bRETURNING\b", bound, re.I):
+            bound += " RETURNING 1"
+        script = sql.SQL("BEGIN; SET LOCAL ROLE learner_app; SELECT set_config('learner.account_id',{},true);"
+                         "WITH result AS (").format(sql.Literal(str(self.account_id))).as_string()
+        output = self.db.run(script + bound + ") SELECT encode(convert_to(coalesce(json_agg(result)::text,'[]'),"
+                             "'UTF8'),'hex') AS payload FROM result; COMMIT;")
+        match = re.search(r'payload = "([a-fA-F0-9]+)"', output)
+        if match is None:
+            raise RuntimeError("Missing result from learner query")
+        return Rows(json.loads(bytes.fromhex(match[1])))

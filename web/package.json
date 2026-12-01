@@ -1,0 +1,29 @@
+{
+  "name": "fieldwork-learning",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "node scripts/lint.mjs",
+    "predev": "node scripts/prepare-editor.mjs",
+    "prebuild": "node scripts/prepare-editor.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "0.562.0",
+    "monaco-editor": "0.56.0",
+    "next": "16.2.12",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-markdown": "10.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.5",
+    "typescript": "5.9.3"
+  },
+  "type": "module"
+}

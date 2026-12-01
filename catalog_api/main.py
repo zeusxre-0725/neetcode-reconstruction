@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import re
 from collections.abc import Iterator, Mapping
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -14,6 +15,7 @@ from psycopg.rows import dict_row
 from starlette.exceptions import HTTPException
 
 from . import cursors
+from .body_limit import LearnerBodyLimit
 from .models import (
     Difficulty, Editorial, Error, ErrorEnvelope, Page, Problem, ProblemSummary,
     PublicModel, Track, TrackSummary,
@@ -29,7 +31,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Public catalog", version="1", lifespan=lifespan)
+app = FastAPI(title="Learning platform", version="1", lifespan=lifespan)
 router = APIRouter(
     prefix="/api/v1",
     responses={
@@ -69,7 +71,20 @@ def error(status: int, code: str, message: str, headers: Mapping[str, str] | Non
 async def http_error(_request: Request, exc: HTTPException):
     if exc.status_code == 404:
         return error(404, "not_found", "Resource unavailable.")
-    return error(exc.status_code, "invalid_request", "Request unavailable.", headers=exc.headers)
+    code = exc.detail if isinstance(exc.detail, str) and re.fullmatch(r"[a-z][a-z_]{1,50}", exc.detail) else "invalid_request"
+    messages = {
+        "judge_unavailable": "No isolated worker is ready. Your draft is still available.",
+        "quota_exceeded": "A run is pending or your run limit was reached. Try again shortly.",
+        "revision_changed": "A newer exercise revision is available. Save your draft and reopen the exercise.",
+        "idempotency_conflict": "This request key was already used for a different attempt.",
+        "auth_unavailable": "Sign-in is temporarily unavailable.",
+        "invalid_login": "This sign-in attempt could not be verified. Start sign-in again.",
+        "csrf_failed": "Refresh your session before retrying this change.",
+        "sign_in_required": "Sign in to use this feature.",
+        "source_too_large": "The Python draft exceeds 32 KiB.",
+        "draft_conflict": "The saved draft changed. Compare both versions before saving.",
+    }
+    return error(exc.status_code, code, messages.get(code, "Request unavailable."), headers=exc.headers)
 
 
 @app.exception_handler(RequestValidationError)
@@ -214,3 +229,20 @@ def editorial(slug: Slug, request: Request, db: Database):
 
 
 app.include_router(router)
+
+# Keep the accepted public catalog on its original read-only DB connection.
+from . import auth, executions, learner
+
+app.add_middleware(LearnerBodyLimit)
+app.include_router(auth.router)
+app.include_router(learner.router)
+app.include_router(executions.router, prefix="/api/v1")
+
+
+@app.middleware("http")
+async def private_cache_policy(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/api/v1/session" or path.startswith(("/api/v1/auth/", "/api/v1/me/", "/api/v1/executions")):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response

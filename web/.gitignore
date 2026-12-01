@@ -1,0 +1,5 @@
+.next/
+node_modules/
+*.tsbuildinfo
+public/monaco/
+next-env.d.ts

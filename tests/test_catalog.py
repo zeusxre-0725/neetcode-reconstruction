@@ -34,10 +34,11 @@ def test_catalog_and_editorial(client):
 
 def test_http_surface_and_database_grants(client, db):
     spec = client.get("/openapi.json").json()
-    assert set(spec["paths"]) == {
+    catalog_paths = {p for p in spec["paths"] if p.startswith((f"{BASE}/tracks", f"{BASE}/problems"))}
+    assert catalog_paths == {
         f"{BASE}/tracks", f"{BASE}/tracks/{{slug}}", f"{BASE}/tracks/{{slug}}/problems",
         f"{BASE}/problems/{{slug}}", f"{BASE}/problems/{{slug}}/editorial"}
-    assert all(set(methods) == {"get"} for methods in spec["paths"].values())
+    assert all(set(spec["paths"][p]) == {"get"} for p in catalog_paths)
     encoded = json.dumps(spec).lower()
     for forbidden in ("private_cases", "test_case", "manifest_digest", "reference_source",
                       "image_digest", "judge_private"):

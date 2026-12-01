@@ -1,26 +1,38 @@
-# Published exercise catalog
+# Fieldwork learning platform
 
-The catalog serves an original sensor exercise through five read-only endpoints. Publishing runs separately as an operator command. Only public views are granted to the API database role. The reference routine and synthetic private fixtures live in the publisher package. An API deployment needs only the `catalog_api` package and its dependencies.
+Fieldwork combines a Next.js practice workspace with the FastAPI catalog, PostgreSQL learner storage and an independently operated Python judge. Practice and Roadmaps share a stable exercise ID. Drafts and attempts retain the exercise revision.
 
 ## Install and migrate
 
-Use Python 3.10+ and a dedicated PostgreSQL 14+ database. From the repository root:
+Use Python 3.11+ and PostgreSQL 14+ with its client tools. Give each developer a separate local database and login credentials. For a fresh local cluster, create the owner and database once as a PostgreSQL administrator in `psql`:
+
+```sql
+CREATE ROLE catalog_owner LOGIN CREATEROLE;
+\password catalog_owner
+CREATE DATABASE catalog OWNER catalog_owner;
+```
+
+From the repository root:
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
 export PUBLISH_DATABASE_URL='postgresql://catalog_owner@localhost/catalog'
-psql "$PUBLISH_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f migrations/001_catalog.sql
+for migration in migrations/*.sql; do
+  psql "$PUBLISH_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$migration" || exit 1
+done
 python -m publisher
 ```
 
-Create the database beforehand. The migration account needs permission to create schemas and the cluster-wide `catalog_reader` group. For this milestone the publisher runs as the catalog schema owner. Use PostgreSQL's normal credential configuration, such as a protected password file. The migration is transactional and safe to rerun. Replaying an identical manifest preserves IDs, row counts and catalog versions. Changed content requires a newer integer revision. To verify and publish another supported manifest, run `python -m publisher path/to/manifest.json`. The current publisher supports the built-in quiet-spell Python reference only. A future language image and judge are outside this milestone.
+Apply all four migrations in filename order as the schema owner with permission to create roles. Run the publisher with the owner connection. Use PostgreSQL's normal credential configuration, such as a protected password file. The migration is transactional and safe to rerun. Replaying an identical manifest preserves IDs, row counts and catalog versions. Changed content requires a newer integer revision. To verify and publish another supported manifest, run `python -m publisher path/to/manifest.json`. The current publisher supports the built-in quiet-spell Python reference only.
 
 Create a dedicated login once using an administrator. For password authentication, set the password interactively:
 
 ```sql
 CREATE ROLE catalog_web LOGIN IN ROLE catalog_reader;
+CREATE ROLE learner_web LOGIN IN ROLE learner_app;
+\password learner_web
 \password catalog_web
 ```
 
@@ -28,11 +40,15 @@ CREATE ROLE catalog_web LOGIN IN ROLE catalog_reader;
 
 ```sh
 export CATALOG_DATABASE_URL='postgresql://catalog_web@localhost/catalog'
+export LEARNER_DATABASE_URL='postgresql://learner_web@localhost/catalog'
 export CATALOG_CURSOR_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+export APP_ORIGIN='https://localhost:3000'
+export AUTH_SECRET="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+# Set OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET for your development provider.
 uvicorn catalog_api.main:app --host 127.0.0.1 --port 8000
 ```
 
-Keep the cursor secret stable across restarts and API replicas. The development command generates a new secret each time it is executed. OpenAPI is at `/openapi.json` and the interactive documentation at `/docs`.
+Generate the two keys once per development environment. Save their values in a password manager or a permission-restricted, ignored local environment file and export them before subsequent launches. Rerunning the generation commands replaces the keys. The API reads the process environment; it does not automatically load a root `.env` file. OpenAPI is at `/openapi.json` and the interactive documentation at `/docs`.
 
 ```sh
 base=http://127.0.0.1:8000/api/v1
@@ -45,6 +61,35 @@ curl "$base/problems/quiet-spell/editorial"
 
 The problem has a stable UUID and a separate immutable revision UUID. Practice rows and topic membership point to the same problem. Catalog cursors bind to the query and version. Restart pagination on HTTP 409 after publication changes the track.
 
+## Start the frontend
+
+Use Node 22.20+ and npm. In a second terminal:
+
+```sh
+cd web
+npm ci
+API_INTERNAL_URL=http://127.0.0.1:8000 npm run dev -- --experimental-https
+```
+
+Open `https://localhost:3000`. Use a locally trusted development certificate. If you already have one, pass `--experimental-https-key <key> --experimental-https-cert <cert>` as well. Public browsing works before identity configuration. For sign-in, register the exact callback `https://localhost:3000/api/v1/auth/callback` at an HTTPS OpenID Connect provider supporting PKCE S256, RS256 ID tokens and client-secret basic authentication. Set the three OIDC variables in the API environment and keep the Fernet key stable. The browser's origin must match APP_ORIGIN. The Next.js API route forwards cookies and redirects to FastAPI on the same browser origin.
+
+## Exercise the learner workflow
+
+1. Open Sensor Basics from Practice. Select Quiet Spell, read the statement, input bounds and examples, and edit the Python starter. Try the text editor fallback on a small screen.
+2. Sign in, save your draft and reload. Reopen the same exercise through Roadmaps. Its ID, revision and saved draft should match. In two tabs, saving an older copy should display a conflict and preserve your local text.
+3. Select a sample and run. An installation without a ready worker should return a readable unavailable message (HTTP 503), preserve the draft, and leave history and progress untouched.
+4. For live execution, use the [dedicated judge instructions](judge/README.md) to register a restricted worker login and validate the runtime on a separate Linux host. Run the isolated-host tests before starting the worker. Never give the API process the worker DSN or Docker access.
+5. With the verified worker connected, try an incorrect program, then a correct Python program that reads the JSON object from stdin and prints the answer as JSON. A passing sample should show public feedback and leave solved credit at zero. A passing submission should appear in History and mark the exercise solved in Practice and Roadmaps. Submit again and check that the count stays at one.
+6. Sign out and sign in as a different account. Drafts, results, source history and progress should belong to the second account.
+
+## Local verification
+
+```sh
+(cd web && npm test && npm run lint && npm run build && npm run typecheck)
+```
+
+The frontend linter checks TypeScript syntax trees for unsafe constructs. The build serves Monaco from local assets. Backend tests include a synthetic OIDC provider and controlled verdicts for database workflow tests. Live containment requires the separate judge-host test.
+
 ## Verify
 
 ```sh
@@ -53,7 +98,7 @@ export CATALOG_TEST_ADMIN_DSN='postgresql://postgres@localhost/postgres'
 python -m pytest -q
 ```
 
-Use a disposable PostgreSQL cluster with an administrator login. Tests create uniquely named databases and API logins, exercise the endpoints as restricted readers, and remove those temporary databases and logins. The shared NOLOGIN group remains. Configure local password or trust authentication for the disposable test logins. Only synthetic fixtures are checked into this repository. Production private fixtures would be supplied privately to the publisher.
+Use a disposable PostgreSQL cluster with an administrator login. Tests create uniquely named databases and API logins, exercise the endpoints as restricted readers, and remove those temporary databases and logins. The cluster-wide NOLOGIN group roles remain. Configure local password or trust authentication for the disposable test logins. Only synthetic fixtures are checked into this repository. Production private fixtures would be supplied privately to the publisher.
 
 For sandboxed Unix development without socket permissions, install the PostgreSQL server tools and `uvloop`, then run as a non-root user:
 
@@ -62,4 +107,9 @@ python -m pip install uvloop
 CATALOG_STANDALONE=1 python -m pytest -q
 ```
 
-This mode runs the publisher SQL and API queries against disposable PostgreSQL standalone backends and sends HTTP requests in process. It skips the concurrent-writer test. Use the default networked mode to verify psycopg transport, transaction snapshots across request queries, and concurrent publication.
+This mode runs the publisher SQL and API queries against disposable PostgreSQL standalone backends and sends HTTP requests in process. It skips concurrent publication and concurrent first-login tests. The live isolation test also skips without a configured disposable judge host. Use the default networked mode to verify psycopg transport, transaction snapshots across request queries, and concurrent publication.
+
+
+## Working together
+
+Use a separate feature branch and local environment per developer. Share the frontend lockfile, SQL migrations and synthetic test fixtures through Git. Keep database dumps, provider credentials, local TLS keys and environment files outside commits. Before proposing a change, inspect `git status --short --untracked-files=all` and `git diff --cached`. Use an ignored `dumps/` directory for exports, including plain SQL files with arbitrary names.
