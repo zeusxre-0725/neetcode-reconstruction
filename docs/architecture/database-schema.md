@@ -56,6 +56,8 @@ The publisher validates authorship or license provenance, content markup, JSON f
 
 Sample success is `sample_passed`. Submit success is `accepted`. Both modes can finish as `wrong_answer`, `runtime_error`, `time_limit`, `memory_limit`, `output_limit` or `system_error`. Interpreter syntax and invalid JSON output errors map to `runtime_error`. No worker can overwrite a finished verdict.
 
+Enforce the mode/verdict combinations with a database constraint. Give the API role a restricted enqueue operation that always creates a queued row with a null verdict. Reserve terminal writes and sample-result inserts for guarded judge operations. This prevents an API-side persistence bug from issuing solved credit directly. The separately privileged disaster-recovery operation may close restored pending work with `system_error` after old writers are fenced.
+
 **Indexes.** Index execution by `(account_id, created_at DESC, id DESC)` for history/quota, `(available_at, id) WHERE state='queued'` for claims, and lease expiry for running rows. A partial index on `(account_id, revision_id)` for accepted submissions supports solved queries. Index revision by problem, track_problem by problem and track_topic by topic. Start with bounded title filtering within a track. Profile before adding a text index.
 
 ## Follow-on course slice

@@ -1,0 +1,31 @@
+{
+  "slug": "quiet-spell",
+  "version": 1,
+  "title": "Quiet Spell",
+  "difficulty": "easy",
+  "track": {"slug": "sensor-basics", "title": "Sensor Basics"},
+  "topic": {"slug": "reading-streams", "title": "Reading Streams", "position": 1},
+  "position": 1,
+  "statement_md": "A listening station records one integer reading per minute. A minute is quiet when its reading is at or below the station's threshold. Find the largest number of consecutive quiet minutes. A louder minute ends the current spell.\n\nRead one JSON object from standard input. Its `readings` array contains up to 1,000 integers in time order. Each reading and the integer `threshold` are between -1,000,000 and 1,000,000 inclusive. Write one integer to standard output. Return zero when there are no quiet minutes, including when the array is empty.",
+  "hints": [
+    "After a loud minute, how many quiet minutes end at that minute?",
+    "Two counters can track the length of the current spell and the longest spell seen."
+  ],
+  "editorial_md": "Scan the readings in time order. Keep a current length and a best length, both initially zero. When a reading is at or below the threshold, add one to the current length and update the best length. For a louder reading, reset the current length to zero.\n\nAfter each minute the current length counts exactly the quiet suffix ending there. Every quiet spell ends at some minute, so the largest suffix length is the answer. An empty sequence leaves the initial best length at zero. The scan takes O(n) time and O(1) extra space once the input is decoded.",
+  "provenance": "Original work by the Sensor Basics project authors. The exercise, explanation, starter and synthetic fixtures were written for this catalog.",
+  "reference": "quiet-spell",
+  "starters": {
+    "python": "import json\nimport sys\n\n\ndef quiet_spell(readings, threshold):\n    # Return the longest run of quiet minutes.\n    pass\n\n\nsample = json.load(sys.stdin)\nprint(json.dumps(quiet_spell(sample[\"readings\"], sample[\"threshold\"])))\n"
+  },
+  "examples": [
+    {"input": {"readings": [], "threshold": 2}, "expected": 0},
+    {"input": {"readings": [2, -1, 2], "threshold": 2}, "expected": 3},
+    {"input": {"readings": [1, 0, 5, -1, 2], "threshold": 2}, "expected": 2},
+    {"input": {"readings": [6, 4], "threshold": 3}, "expected": 0}
+  ],
+  "private_cases": [
+    {"input": {"readings": [-921381], "threshold": -921381}, "expected": 1},
+    {"input": {"readings": [413572, -8, -8, 9, 0, -11, -20, -4], "threshold": 0}, "expected": 4},
+    {"input": {"readings": [-999999, 752039, -999998, -999997], "threshold": -1000000}, "expected": 0}
+  ]
+}

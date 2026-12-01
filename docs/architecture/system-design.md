@@ -41,8 +41,9 @@ Load Monaco, its language worker and its model only on the exercise route in the
 
 The learner can edit before sign-in. Stash that guest draft in tab-scoped session storage across the provider redirect, then offer to restore it if a server draft exists. Clear it on import, discard or sign-out. Signed-in saves carry a version precondition. A conflict keeps the local buffer and offers both versions. A refresh can resume polling an owner-scoped execution by ID. Cache public published content by revision, invalidate the current-slug and track views on publish, and use private, no-store responses for user state and auth.
 
-## Authentication and authorization
+When a newer exercise revision appears, offer the learner their earlier drafts by problem and language. Keep the current draft intact until the learner chooses an earlier buffer and saves it with the current draft's version precondition.
 
+## Authentication and authorization
 
 Use one managed OpenID Connect provider with authorization code flow and PKCE S256. FastAPI starts login with a random state, nonce, verifier and a short-lived browser-binding cookie. Store a one-use transaction, restrict return destinations to local allowlisted routes and exchange the code server-side. The callback verifies browser binding, state, nonce, issuer, audience, signature and expiry using a maintained OIDC library. Bind the account to the unique issuer/subject pair. Provider emails can change and are unsuitable as account keys. Discard provider tokens after identity verification. [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html) · [OAuth security best current practice](https://www.rfc-editor.org/rfc/rfc9700.html)
 
@@ -71,8 +72,12 @@ For the first adapter, stdin is one UTF-8 JSON value followed by a newline. Requ
 
 ## Deployment and operations
 
+Treat the judge as a release dependency for both Run and Submit. Use the same admission and isolation path for both. Public examples describe the visibility of the fixtures. Execution in either mode requires a session. Distribute production private fixtures through a publisher-only input to the database. Public repositories, starter files, language images and frontend artifacts may contain synthetic test fixtures used by CI. Production private cases belong exclusively in restricted storage and the trusted controller's processing path.
+
 Use Docker Compose for local web, API and database development. A deterministic judge stub exercises UI states in developer and CI environments. The real-runtime integration suite runs on disposable, isolated Linux workers with the production sandbox configuration. Deploy behind TLS ingress, keep secrets in a managed secret store and restrict network routes by service role. Render Markdown with raw HTML disabled and sanitize any allowed embeds.
 
 For pull requests, GitHub Actions runs frontend types and component checks, API tests against PostgreSQL, migration and contract checks, and a browser-level learner journey. Release jobs build and scan pinned images, use narrowly scoped OIDC deployment credentials, apply backward-compatible migrations, then roll out the API, web and workers. Pin third-party actions by full commit SHA. Keep the previous application and runner digests available while jobs referencing them exist. [GitHub Actions secure use](https://docs.github.com/en/actions/reference/security/secure-use)
 
 Monitor oldest queued job, lease recoveries, verdict mix, rejected admissions, database saturation and cleanup failures. Use request and execution IDs to correlate events. Logs omit source, provider tokens, case data and learner output. Drain a worker before image rotation. If cleanup fails, quarantine the host. Restore a backup into an isolated environment and reconcile queued/running jobs before resuming dispatch. Retention and review gates are specified in the [schema](database-schema.md) and [roadmap](../implementation-roadmap.md).
+
+For point-in-time disaster recovery, fence old API and worker connections before reopening a restored database. Invalidate restored sessions and pending sign-in flows, clear old leases, and finish restored pending jobs as `system_error` before admitting new work. Preserve recovered terminal verdicts. This pilot policy favors a learner-initiated retry over silently rerunning jobs from the recovery snapshot. Verdicts committed after the selected recovery point may be lost. Document the recovery point and verify this behavior during the restore drill.

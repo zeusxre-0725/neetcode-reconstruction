@@ -1,6 +1,6 @@
 # Implementation roadmap for review
 
-**Current gate: research and architecture review.** This delivery contains design documents. Application work starts after the owner reviews the evidence, accepts the first-release scope and approves the architecture. The proposed first milestone is a learner going from a public track to a saved, graded attempt on one original exercise.
+**Current scope: the approved published exercise catalog.** Later slices require a separate approval. The first implementation milestone is slice 1, a read-only published exercise. The first learner-facing milestone is an authenticated, graded attempt with durable progress visible from both entry points.
 
 ## What to review
 
@@ -15,11 +15,13 @@ Proposed pilot content is one original track with two topics and three exercises
 
 ## Small delivery slices after approval
 
+**First implementation milestone.** On an empty PostgreSQL instance, run the migration and publisher twice. The result must be one published track (`sensor-basics`), one topic and one original exercise (`quiet-spell`). Serve the track index, track detail, track's ordered problems, exercise and editorial via the five public FastAPI catalog reads. Verify a trusted reference program against public and synthetic private fixtures. The acceptance evidence is a repeatable PostgreSQL integration run covering the public responses, non-disclosure, and publication checks below. Frontend rendering, provider integration and learner execution belong to later slices.
+
 Each slice can be reviewed independently. “Done” below specifies the evidence needed to accept that future change.
 
 | Slice | Deliverable and dependency | Acceptance check |
 | --- | --- | --- |
-| 1. Publish one exercise | Set up a minimal FastAPI package, PostgreSQL migration and public track/problem reads. Register a pinned Python adapter and verify its JSON contract using a trusted reference program, a public example and a private fixture. Publish the frozen revision under one track membership. | A fresh database returns that exercise. An unpublished exercise returns 404. Incomplete fixtures fail publication. The public JSON and OpenAPI models exclude private cases and runtime configuration. |
+| 1. Publish one exercise | Set up a minimal FastAPI package, PostgreSQL migration and public track/problem reads. Freeze the Python starter with the revision and verify the JSON contract using the trusted reference program, a public example and a synthetic private fixture. Runtime image pinning belongs to slice 6. Publish the frozen revision under one track membership. | A fresh database returns that exercise. An unpublished exercise returns 404. Incomplete fixtures fail publication. The public JSON and OpenAPI models exclude private cases and runtime configuration. |
 | 2. Browse and navigate | Add a Next.js/TypeScript track list, topic panel and problem reader using the generated client. Add another topic and two exercises. | Filtering, back navigation and a copied URL restore the intended list. Graph and text navigation select the same member. Keyboard and narrow-screen checks reach each exercise. |
 | 3. Sign in and bookmark | Add OIDC login, session lifecycle and an idempotent bookmark. Introduce owner-scoped progress reads with empty and bookmarked states. | A real staging provider completes the redirect. Replayed state, mismatched browser binding and foreign private resources fail. Signing out revokes the session. |
 | 4. Write and resume | Add lazy-loaded Monaco, the text fallback, explicit draft versioning and tab-local recovery across sign-in. | A second browser can resume after sign-in. Concurrent saves yield a 412 while both buffers remain recoverable. Public reader routes load without the editor bundle. |
@@ -31,9 +33,14 @@ Each slice can be reviewed independently. “Done” below specifies the evidenc
 
 The public catalog and membership work in slices 1–2 can be reviewed before provisioning any execution host. Slices 5–7 deliberately progress from a simulated response to one isolated public case and then to private grading. Opening public execution depends on the isolation and operational checks in slices 6–8.
 
+For the shortest path to the first learning loop, build the ordered topic list and simple roadmap entry with the same exercise first. In slice 3 prioritize the session and owner identity. In slice 4 prioritize one editor and preserving its buffer through sign-in. Bookmark filtering, graphical map polish and cross-device draft recovery can land after slice 7 within the pilot. Gate learner execution on a real isolated-worker test before spending time polishing the editor.
+
 For the slice 1 integration test, stage one additional unpublished exercise in a published track. Read the list, topic counts, track total and both exercise URLs. Only the published member should appear or contribute to a count. Then publish the staged exercise while a client holds a first-page cursor from a multi-row test fixture. A fresh request should see the new count, and continuing with the old cursor should return `409 catalog_changed`. Run the reads with the API database role so the test also checks the actual grants.
 
 ## Pilot acceptance and decisions
+
+- **Judge boundary.** Run controlled fixtures through both modes on the actual pilot worker configuration. Verify that the guest lacks egress, host mounts, daemon access and credentials, output and time are bounded, and a killed guest leaves no processes or files for the next case. With the API database role, verify that reading private cases and writing a terminal verdict are denied. A broken sandbox configuration must close admission or produce an infrastructure error with zero solved credit.
+- **Revision and recovery.** Save a draft on one device and publish a new revision. On a second device the same learner can find the prior source and copy it explicitly, and a second account cannot retrieve it. In a restore drill with pending and terminal jobs, verify session invalidation, rejection of old worker results, closure of recovered pending jobs and preservation of recovered terminal credit.
 
 - **Learner journey.** In staging, browse without an account, enter a draft, sign in, bookmark, run the selected example, submit, reload, and resume from history. Verify the same credit on the list and the roadmap, and verify that a second account sees its own state.
 - **Failure journey.** Lose the create response, retry the original key, interrupt a worker after it claims the job, and republish the exercise during the retry. The original job should finish once against its pinned revision. A new job on a stale revision should return an actionable conflict.
