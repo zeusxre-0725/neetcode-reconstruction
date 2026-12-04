@@ -55,11 +55,15 @@ def _execute(image, source, case_input, deadline):
         if outcome:
             return Result(outcome)
         state = json.loads(command(DOCKER + ["inspect", "-f", "{{json .State}}", name]))
+        if not isinstance(state, dict) or type(state.get("ExitCode")) is not int:
+            raise InfrastructureError("invalid Docker exit metadata")
+        if type(state.get("OOMKilled", False)) is not bool or not isinstance(state.get("Error", ""), str):
+            raise InfrastructureError("invalid Docker state metadata")
+        if state.get("Error") or state.get("Status") != "exited":
+            raise InfrastructureError("Docker did not confirm exit")
         if state.get("OOMKilled"):
             return Result("memory_limit")
-        if state.get("Error") or state.get("Status") != "exited":
-            raise InfrastructureError
-        if state["ExitCode"]:
+        if state["ExitCode"] != 0:
             return Result("runtime_error")
         if proc.returncode:
             raise InfrastructureError

@@ -182,3 +182,152 @@ def test_protocol_one_keeps_its_original_job_timeout(monkeypatch):
     clock = iter([0, 31])
     monkeypatch.setattr(time, "monotonic", lambda: next(clock))
     assert grade(job(), GVisor("unused"), lambda: True, protocol_one=True) == ("time_limit", None)
+
+
+@pytest.mark.parametrize("code", [None, False, True, "0", 0.0, [], {}, 0, 1])
+def test_docker_exit_code_must_be_an_integer(monkeypatch, code):
+    from unittest.mock import Mock
+    from judge import sandbox
+    from judge.provider import InfrastructureError
+
+    def command(args):
+        if "inspect" in args:
+            return json.dumps({"Status": "exited", "ExitCode": code}).encode()
+
+    monkeypatch.setattr(sandbox, "command", command)
+    monkeypatch.setattr(sandbox.subprocess, "Popen", Mock(return_value=Mock(returncode=0)))
+    monkeypatch.setattr(sandbox, "exchange", lambda *args: (None, b"0"))
+    provider = sandbox.GVisor("python@sha256:" + "0"*64)
+    if type(code) is int:
+        expected = "accepted" if code == 0 else "runtime_error"
+        assert grade(job(), provider, lambda: True) == (expected, None)
+    else:
+        with pytest.raises(InfrastructureError):
+            grade(job(), provider, lambda: True)
+
+
+@pytest.mark.parametrize("status", [3, 5, 11])
+def test_observed_combined_overflow_takes_precedence(monkeypatch, status):
+    reply = terminal(b"0" * 4096, b"x" * 4097, status)
+    provider, _ = client(monkeypatch, [submission(), reply])
+    with provider:
+        assert grade(job(), provider, lambda: True) == ("output_limit", None)
+
+
+@pytest.mark.parametrize("expire_at,expected_calls", [
+    ("dispatch", []),
+    ("start", ["start"]),
+    ("poll", ["start", "poll"]),
+    ("sleep", ["start", "poll", "sleep"]),
+    ("renew", ["start", "poll", "sleep", "renew"]),
+])
+def test_absolute_deadline_at_blocking_boundaries(monkeypatch, expire_at, expected_calls):
+    from judge.provider import DeadlineExceeded, Pending, Result, execute
+
+    calls = []
+    now = 30 if expire_at == "dispatch" else 0
+
+    def record(operation):
+        nonlocal now
+        calls.append(operation)
+        if operation == expire_at:
+            now = 30
+
+    class Provider:
+        def start(self, *args):
+            record("start")
+            return self
+
+        def poll(self, deadline):
+            record("poll")
+            if expire_at == "poll" or calls.count("poll") > 1:
+                return Result("completed", b"0")
+            return Pending()
+
+    def renew():
+        record("renew")
+        return True
+
+    monkeypatch.setattr(time, "monotonic", lambda: now)
+    monkeypatch.setattr(time, "sleep", lambda seconds: record("sleep"))
+    with pytest.raises(DeadlineExceeded):
+        execute(Provider(), "", {}, 30, renew)
+    assert calls == expected_calls
+
+
+def test_twentieth_pending_poll_has_no_sleep_or_renewal(monkeypatch):
+    from unittest.mock import Mock
+    from judge.provider import DeadlineExceeded, Pending, execute
+
+    provider, renew, sleep = Mock(), Mock(return_value=True), Mock()
+    monkeypatch.setattr(time, "monotonic", lambda: 0)
+    monkeypatch.setattr(time, "sleep", sleep)
+    provider.start.return_value.poll.return_value = Pending()
+    with pytest.raises(DeadlineExceeded):
+        execute(provider, "", {}, 60, renew)
+    assert provider.start.return_value.poll.call_count == 20
+    assert sleep.call_count == renew.call_count == 19
+
+
+def test_protocol_one_timeout_during_case_retains_feedback(monkeypatch):
+    from judge.provider import Result
+
+    now = 0
+    class Provider:
+        def start(self, source, case_input, deadline):
+            nonlocal now
+            now = deadline + 1
+            return Result("time_limit")
+
+    monkeypatch.setattr(time, "monotonic", lambda: now)
+    sample = job()
+    sample["mode"] = "sample"
+    sample["fixtures"][0]["id"] = "public"
+    assert grade(sample, Provider(), lambda: True, protocol_one=True) == (
+        "time_limit", [{"caseId": "public", "outcome": "time_limit"}])
+
+
+@pytest.mark.parametrize("outcome", ["accepted", "system_error"])
+def test_rejected_finalization_is_logged_without_sensitive_data(caplog, outcome):
+    from unittest.mock import Mock
+    from judge.__main__ import finish
+
+    db = Mock()
+    db.execute.return_value.fetchone.return_value = {"finish": False}
+    lease = ("synthetic-job", "synthetic-secret-token")
+    finish(db, lease, outcome, None)
+    db.execute.assert_called_once_with("SELECT judge.finish(%s,%s,%s,%s)", (*lease, outcome, None))
+    assert "finalization rejected" in caplog.text
+    assert all(value not in caplog.text for value in lease)
+
+
+def test_exact_output_limit_allows_valid_result(monkeypatch):
+    provider, _ = client(monkeypatch, [submission(), terminal(b"0", b"x" * 8191)])
+    with provider:
+        assert grade(job(), provider, lambda: True) == ("accepted", None)
+
+
+@pytest.mark.parametrize("row", [
+    {"status_id": 5, "stdout": None},
+    {"status_id": 11, "stdout": "!", "stderr": None},
+    {"status_id": 8, "stdout": None, "stderr": None},
+])
+def test_inconclusive_terminal_output_fails_closed(monkeypatch, row):
+    provider, _ = client(monkeypatch, [submission(), httpx.Response(200, json=row)])
+    with provider, pytest.raises(InvalidResponse):
+        grade(job(), provider, lambda: True)
+
+
+def test_finalization_database_error_is_sanitized(caplog):
+    from unittest.mock import Mock
+    import psycopg
+    from judge.__main__ import finish
+    from judge.provider import InfrastructureError
+
+    db = Mock()
+    db.execute.side_effect = psycopg.OperationalError("synthetic-private-detail")
+    with pytest.raises(InfrastructureError, match="finalization unavailable"):
+        finish(db, ("job", "lease"), "system_error", None)
+    assert "could not be confirmed" in caplog.text
+    assert "synthetic-private-detail" not in caplog.text
+    db.execute.assert_called_once()

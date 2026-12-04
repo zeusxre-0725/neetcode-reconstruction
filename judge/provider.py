@@ -65,15 +65,25 @@ class Provider(Protocol):
 
 def execute(provider: Provider, source: str, case_input: object, deadline: float,
             renew: Callable[[], bool]) -> Result:
+    def check_deadline():
+        if time.monotonic() >= deadline:
+            raise DeadlineExceeded("execution deadline expired")
+
+    check_deadline()
     handle = provider.start(source, case_input, deadline)
-    for _ in range(20):
+    for attempt in range(1, 21):
+        check_deadline()  # Also covers time spent in start() or the previous renewal.
         state = handle.poll(deadline)
+        check_deadline()
         if isinstance(state, Result):
             return state
+        if attempt == 20:
+            break
         delay = max(0.25, state.delay)
         if time.monotonic() + delay >= deadline:
             break
         time.sleep(delay)
+        check_deadline()
         if not renew():
             raise InfrastructureError("lease unavailable")
     raise DeadlineExceeded("poll budget exhausted")

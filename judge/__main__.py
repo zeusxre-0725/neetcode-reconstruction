@@ -1,5 +1,6 @@
 """Dedicated judge process. No host-language execution path exists in the API."""
 import argparse
+import logging
 import os
 import sys
 import time
@@ -27,10 +28,16 @@ def grade(job, provider: Provider, renew, *, protocol_one=False):
             if protocol_one:
                 return "time_limit", cases
             raise DeadlineExceeded("grading deadline expired")
-        execution = execute(provider, job["source"], case["input"], deadline, renew)
-        outcome, value = execution.outcome, None
-        if outcome == "completed":
-            outcome, value = classify(execution.stdout, case["expected"])
+        try:
+            execution = execute(provider, job["source"], case["input"], deadline, renew)
+        except DeadlineExceeded:
+            if not protocol_one:
+                raise
+            outcome, value = "time_limit", None
+        else:
+            outcome, value = execution.outcome, None
+            if outcome == "completed":
+                outcome, value = classify(execution.stdout, case["expected"])
         if cases is not None:
             result = {"caseId": case["id"], "outcome": outcome}
             if outcome in ("passed", "wrong_answer"):
@@ -39,6 +46,17 @@ def grade(job, provider: Provider, renew, *, protocol_one=False):
         if outcome != "passed" and verdict in ("accepted", "sample_passed"):
             verdict = outcome
     return verdict, cases
+
+
+def finish(db, lease, outcome, feedback):
+    params = (*lease, outcome, Jsonb(feedback) if feedback is not None else None)
+    try:
+        row = db.execute("SELECT judge.finish(%s,%s,%s,%s)", params).fetchone()
+    except psycopg.Error:
+        logging.getLogger(__name__).error("Judge finalization could not be confirmed")
+        raise InfrastructureError("finalization unavailable") from None
+    if not row or row["finish"] is not True:
+        logging.getLogger(__name__).warning("Judge finalization rejected")
 
 
 def serve(image, dsn):
@@ -68,10 +86,9 @@ def serve(image, dsn):
                     outcome, feedback = grade(job, provider, renew, protocol_one=True)
                 except Exception:
                     # A systemic runtime fault closes this worker until its supervisor restarts and probes.
-                    db.execute("SELECT judge.finish(%s,%s,'system_error',NULL)", lease)
+                    finish(db, lease, "system_error", None)
                     raise
-                db.execute("SELECT judge.finish(%s,%s,%s,%s)", (*lease, outcome,
-                           Jsonb(feedback) if feedback is not None else None))
+                finish(db, lease, outcome, feedback)
         finally:
             db.execute("SELECT judge.offline(%s)", (worker,))
 

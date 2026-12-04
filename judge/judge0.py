@@ -69,20 +69,24 @@ class _Submission:
             raise InvalidResponse("missing execution status")
         if status in (1, 2):
             return Pending()
-        if status == 5:
-            return Result("time_limit")
-        if status in (6, 7, 9, 10, 11, 12):
-            return Result("runtime_error")
         if status == 13:
             raise Unavailable()
-        if status != 3 or type(row.get("exit_code")) is not int or row["exit_code"] != 0:
+        if status not in (3, 5, 6, 7, 8, 9, 10, 11, 12):
+            raise InvalidResponse("unexpected execution status")
+        if status == 3 and (type(row.get("exit_code")) is not int or row["exit_code"] != 0):
             raise InvalidResponse("unconfirmed program completion")
         if not {"stdout", "stderr"} <= row.keys():
             raise InvalidResponse("missing output fields")
         stdout, stderr = decode_stream(row["stdout"]), decode_stream(row["stderr"])
         if len(stdout) + len(stderr) > LIMIT:
             return Result("output_limit")
-        return Result("completed", stdout)
+        if status == 3:
+            return Result("completed", stdout)
+        if status == 5:
+            return Result("time_limit")
+        if status == 8:
+            raise InvalidResponse("file-size signal without confirmed output overflow")
+        return Result("runtime_error")
 
 
 class Judge0:
