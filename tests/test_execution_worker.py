@@ -20,16 +20,18 @@ def test_grade_retains_only_public_case_feedback(monkeypatch):
     from judge import __main__ as worker
 
     # Deterministic test comparator. No interpreter or sandbox is launched.
-    monkeypatch.setattr(worker, "run_case", lambda image, source, case, expected, deadline:
-                        classify(b"0", expected))
+    from judge.provider import Result
+    from judge.sandbox import GVisor
+    provider = GVisor("")
+    monkeypatch.setattr(provider, "start", lambda source, case, deadline: Result("completed", b"0"))
     fixtures = [{"id": "example", "input": {}, "expected": 0}]
     job = {"mode": "sample", "source": "print(0)", "fixtures": fixtures}
-    assert worker.grade(job, "", lambda: True) == (
+    assert worker.grade(job, provider, lambda: True) == (
         "sample_passed", [{"caseId": "example", "outcome": "passed", "actual": 0}])
     job.update(mode="submit", fixtures=[*fixtures, {"input": {"hidden": 1}, "expected": 2}])
-    assert worker.grade(job, "", lambda: True) == ("wrong_answer", None)
+    assert worker.grade(job, provider, lambda: True) == ("wrong_answer", None)
     with pytest.raises(worker.InfrastructureError):
-        worker.grade(job, "", lambda: False)
+        worker.grade(job, provider, lambda: False)
 
 
 def test_dedicated_host_policy(monkeypatch):

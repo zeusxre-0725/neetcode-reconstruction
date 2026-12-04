@@ -10,60 +10,17 @@ import subprocess
 import time
 from uuid import uuid4
 
+from .comparison import classify
+from .provider import InfrastructureError, LIMIT, Result
+
 IMAGE = re.compile(r"[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}\Z")
 DOCKER = ["/usr/bin/docker", "--host", "unix:///var/run/docker.sock"]
-LIMIT = 8192
 READY = b"adapter-ready\n"
 GUEST = """import json, sys
 print("adapter-ready", flush=True)
 source = json.loads(sys.stdin.readline())
 exec(compile(source, "solution.py", "exec"), {"__name__": "__main__"})
 """
-
-
-class InfrastructureError(Exception):
-    pass
-
-
-def reject(*_args):
-    raise ValueError
-
-
-def unique_object(items):
-    result = dict(items)
-    if len(result) != len(items):
-        raise ValueError
-    return result
-
-
-def bounded(value, depth=0):
-    if depth > 32:
-        raise ValueError
-    if isinstance(value, str):
-        # Enforce PostgreSQL JSONB's Unicode domain for persisted feedback.
-        if "\x00" in value:
-            raise ValueError
-        value.encode("utf-8")
-    if isinstance(value, (dict, list)):
-        children = list(value.items()) if isinstance(value, dict) else enumerate(value)
-        for key, child in children:
-            if isinstance(key, str):
-                bounded(key, depth + 1)
-            bounded(child, depth + 1)
-
-
-def classify(output, expected):
-    if len(output) > LIMIT:
-        return "output_limit", None
-    try:
-        value = json.loads(output.decode("utf-8"), parse_float=reject, parse_constant=reject,
-                           object_pairs_hook=unique_object)
-        bounded(value)
-        # Canonical encoding preserves bool/int and nested type distinctions.
-        equal = json.dumps(value, sort_keys=True) == json.dumps(expected, sort_keys=True)
-        return ("passed" if equal else "wrong_answer"), value
-    except (UnicodeError, ValueError, RecursionError):
-        return "runtime_error", None
 
 
 def command(args, timeout=4):
@@ -74,7 +31,7 @@ def command(args, timeout=4):
         raise InfrastructureError("worker command failed") from None
 
 
-def run_case(image, source, case_input, expected, deadline):
+def _execute(image, source, case_input, deadline):
     if not IMAGE.fullmatch(image):
         raise InfrastructureError("digest required")
     name = "learning-case-" + uuid4().hex
@@ -96,17 +53,21 @@ def run_case(image, source, case_input, expected, deadline):
                                 env={"PATH": "/usr/bin:/bin", "LANG": "C"})
         outcome, output = exchange(proc, source, case_input, deadline)
         if outcome:
-            return outcome, None
+            return Result(outcome)
         state = json.loads(command(DOCKER + ["inspect", "-f", "{{json .State}}", name]))
-        if state.get("OOMKilled"):
-            return "memory_limit", None
+        if not isinstance(state, dict) or type(state.get("ExitCode")) is not int:
+            raise InfrastructureError("invalid Docker exit metadata")
+        if type(state.get("OOMKilled", False)) is not bool or not isinstance(state.get("Error", ""), str):
+            raise InfrastructureError("invalid Docker state metadata")
         if state.get("Error") or state.get("Status") != "exited":
-            raise InfrastructureError
-        if state["ExitCode"]:
-            return "runtime_error", None
+            raise InfrastructureError("Docker did not confirm exit")
+        if state.get("OOMKilled"):
+            return Result("memory_limit")
+        if state["ExitCode"] != 0:
+            return Result("runtime_error")
         if proc.returncode:
             raise InfrastructureError
-        return classify(output, expected)
+        return Result("completed", output)
     finally:
         try:
             if proc:
@@ -117,6 +78,31 @@ def run_case(image, source, case_input, expected, deadline):
                 proc.wait(timeout=2)
         finally:
             command(DOCKER + ["rm", "-f", name])
+
+
+class GVisor:
+    def __init__(self, image):
+        self.image = image
+
+    def start(self, source, case_input, deadline):
+        try:
+            return _execute(self.image, source, case_input, deadline)
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            raise InfrastructureError("local execution failed") from None
+
+    def probe(self):
+        try:
+            verify(self.image)
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            raise InfrastructureError("local readiness check failed") from None
+
+
+def run_case(image, source, case_input, expected, deadline):
+    """Compatibility entry point for the protocol 1 host verification suite."""
+    result = GVisor(image).start(source, case_input, deadline)
+    if result.outcome == "completed":
+        return classify(result.stdout, expected)
+    return result.outcome, None
 
 
 def exchange(proc, source, case_input, job_deadline):

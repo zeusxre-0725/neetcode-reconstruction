@@ -67,3 +67,50 @@ The suite checks effective memory, swap, PID and CPU settings through the active
 3. Run a selected public example. The same-origin Next.js proxy forwards the authenticated POST to `/api/v1/executions` with CSRF and an idempotency key. The API atomically queues the source, revision, image and selection in PostgreSQL. The browser polls `GET /api/v1/executions/{id}`. The worker claims a lease, starts a fresh guest per case, compares output in the trusted controller, and finalizes using the lease token. A passing sample should display public feedback and zero solved.
 4. Submit a correct, independently authored solution twice with distinct request keys. Each submission should show one aggregate verdict. History should show two accepted submissions, and `GET /api/v1/me/tracks/sensor-basics/progress` should contain one solved exercise UUID. Reopen both `/tracks/sensor-basics` and `/tracks/sensor-basics/map`. Both should show that exercise solved and the same count. Retrying a single request key with its original body should return the original job ID.
 5. If a controller dies after admission, its heartbeat can remain fresh for up to 20 seconds. A real job can therefore exist during loss of capacity. Its lease expires, retries are fenced, and exhausted or abandoned work ends with `system_error`. History retains the actual job. An infrastructure failure must never produce an accepted verdict. Record status codes, job IDs, aggregate verdicts and counts only. Omit credentials, submitted source and case data.
+
+## Stage 2 execution providers
+
+The production controller selects gVisor explicitly in `serve`. Setting a Judge0 key cannot change admission, claims, or execution routing. The serving path still requires the dedicated-host confirmation and pinned protocol 1 image. The Judge0 entry point runs one fixed synthetic readiness probe independently of the queue.
+
+| File | Responsibility |
+|---|---|
+| New `judge/provider.py` | Defines the provider and execution-handle protocols, bounded poll loop, execution outcomes, and infrastructure exceptions. |
+| New `judge/comparison.py` | Compares completed stdout with the application's expected JSON using the original comparison rules. |
+| Updated `judge/sandbox.py` | Implements gVisor start and readiness. Start synchronously runs and cleans up a guest, then returns a completed handle. Existing verification callers retain their per-case helper. |
+| New `judge/judge0.py` | Implements the standalone RapidAPI CE adapter, in-memory polling handle, and synthetic CLI probe. |
+| Updated `judge/__main__.py` | Selects gVisor for production and grades normalized execution results. |
+| Updated `tests/test_execution_worker.py`, new `tests/test_providers.py` | Exercise the grader, isolation arguments, provider contract, synthetic HTTP responses, output validation, deadlines, retries and lease loss. |
+| Updated `judge/README.md` | Documents selection, independent runs, verification and release limits. |
+
+A provider exposes `probe()` and `start(source, case_input, deadline)`. Start returns an execution handle. Its `poll(deadline)` yields a pending delay or a terminal result. The only success outcome is program completion with stdout. The grader selects a learner verdict using its local expected answer. Infrastructure failures interrupt grading and enter the existing fenced error path. The handle has no database or renewal callback. The application owns renewal between polls and PostgreSQL checks the lease again on finalization. The controller checks the returned boolean and logs a fixed warning if PostgreSQL rejects the write. A database error is logged as unconfirmed. Neither path retries an unfenced write or logs job data or the lease token.
+
+The cloud adapter fixes the HTTPS host to `judge0-ce.p.rapidapi.com` and Python language ID to 92. It requests separate base64 streams, exit code and status. The probe also checks the executing Python version. Creation is attempted once. Retriable GET failures use the same token, honoring numeric or HTTP-date Retry-After within the deadline. Polling stops at 20 attempts or the job deadline, with per-I/O timeouts of at most four seconds. The shared loop checks its monotonic deadline before dispatch and polling, on return from start and poll, and after sleep and renewal before polling again. A synchronous operation may return late, but its late success is discarded. The twentieth pending response ends polling immediately. Protocol 1 reports an expired grading budget as a time limit. Authentication and configuration failures, rate limiting, unavailability, invalid responses and exhausted deadlines have distinct exception types. Keep transport wire tracing and body capture disabled on any host handling submission traffic.
+
+### Independent verification
+
+Use the repository Python requirements. From the repository root:
+
+```sh
+# gVisor on the reviewed dedicated host, with its three host variables set
+python -m judge --verify
+sh judge/verify-host.sh
+
+# Judge0 behavior against synthetic HTTP mocks, offline
+python -m pytest -q tests/test_providers.py
+
+# Optional external call using the subscribed CE pilot account
+# Inject JUDGE0_RAPID_API_KEY from the server secret manager before running.
+python -m judge.judge0
+```
+
+The optional command submits one fixed Python version probe. It requires outbound HTTPS, an active CE subscription and available quota. It neither reads learner jobs nor advertises worker capacity.
+
+### Verification and release limits
+
+After the Stage 2 correctness fixes, 92 backend tests passed with three skips on a disposable PostgreSQL 18 cluster, including concurrent database tests, fenced retries, sample success with zero progress, and repeat accepted submissions with one solved exercise. The three opt-in gVisor tests require the dedicated host. The 25 offline pilot tests also passed. Frontend tests, lint, build and type checking passed on the preceding Stage 2 commit. These worker-only fixes did not affect the frontend. The cloud adapter used mocked HTTP only. The earlier 23-case preview run used the Stage 1 harness.
+
+Judge0 returns stdout and stderr after execution. For recognized program outcomes, the adapter decodes both streams and reports output_limit when their observed sum exceeds 8,192 bytes, including after a Python exception or timeout. Missing or malformed stream fields and ambiguous file-size signals without observed overflow produce infrastructure failures. A short response cannot establish whether upstream output was truncated. The requested 32 KB file limit applies to files created or modified by the program. The published API provides no guarantee of an execution-time combined-stream cutoff for the subscribed endpoint. Production grading continues to use gVisor. [Judge0 submission attributes](https://ce.judge0.com/docs)
+
+A crash after the remote service accepts a create can lose either the response or its in-memory token. A replacement worker could then submit the same case again while the first execution runs or incurs charges. Lease fencing protects local verdicts and progress, but cannot undo a remote create. Cloud production use requires durable dispatch intent, token persistence and resume-by-token, plus an explicit recovery policy for an accepted create whose token was never recorded. Commercial runtime, reliability, pricing, memory attribution and retention also remain unverified.
+
+A future rollout needs separate approval. First verify the commercial profile and terms using synthetic data. Then version and persist the provider/profile and grading budget on each job, add lease-fenced per-case dispatch recovery, and make admission select a healthy matching profile. Canary new work only. Drain existing protocol 1 jobs on gVisor. Roll back by routing new admissions to a verified gVisor pool while draining jobs under their original profile. The current schema and worker support production gVisor only.
