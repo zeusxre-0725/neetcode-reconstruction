@@ -36,3 +36,34 @@ The live test covers good and bad solutions, excessive output, wall timeout and 
 Deploy the service under a supervisor with bounded restart backoff. A runtime/probe failure closes the worker, removes its readiness record when the database is reachable and requeues an owned attempt until its third claim. A lost peer's readiness expires automatically. Controllers reap expired leases and discard stale completions. Owner polling, history and admission also close pending attempts older than five minutes if there is no live lease. Source can be expired by the database operator by deleting payload rows for terminal jobs after the agreed retention interval. Clearing their sample feedback preserves the verdict, history and progress.
 
 The normal test suite uses a test-only deterministic comparator and real PostgreSQL queue transitions. Its synthetic verdicts never advertise worker readiness in a running application.
+
+## Reproduce and record dedicated-host verification
+
+Use an idle disposable host with systemd as PID 1 and a unified cgroup v2 hierarchy mounted at `/sys/fs/cgroup`. Run the verifier on the host in the host PID and cgroup namespaces. Stop the controller service and use a database with synthetic exercises for the subsequent learner walkthrough. The runtime-only checks need no database. Keep the API, OIDC credentials, publisher, source checkout with private content, and learner traffic off this machine. The checkout for verification can use the synthetic repository fixtures.
+
+1. Record the OS image, architecture, kernel, Docker Engine and systemd package versions, reviewed runsc release and binary checksum, Python image repository digest, and Git commit. Reuse these inputs to repeat a run. Provide a host account authorized to use the local Docker socket and create transient system timer units. Docker access is host-administrator-equivalent.
+2. Install the approved Docker Engine and systemd packages. Install the approved architecture-specific runsc executable at `/usr/local/sbin/runsc` with owner root and mode 0755. Verify its independently approved SHA-256. Merge the following entry into the Docker daemon configuration and restart Docker on this disposable host.
+
+   ```json
+   {"runtimes":{"runsc":{"path":"/usr/local/sbin/runsc"}}}
+   ```
+
+3. Set `JUDGE_PYTHON_IMAGE` and `JUDGE_RUNSC_SHA256` from the review record. Inspect the image build and environment for credentials. Pre-pull the exact digest with `/usr/bin/docker --host unix:///var/run/docker.sock pull "$JUDGE_PYTHON_IMAGE"`. Confirm dedicated placement before exporting `JUDGE_DEDICATED_HOST=1`.
+4. In the repository root, install the controller and test dependencies and run the verification script. Its exit status covers preflight, the opt-in tests and the final container count. Keep the log with the pinned host inventory. A failed or skipped live check leaves the host unverified.
+
+   ```sh
+   python3 -m venv .venv
+   . .venv/bin/activate
+   python -m pip install -r requirements-test.txt
+   sh judge/verify-host.sh > "$HOME/judge-verification.log" 2>&1
+   ```
+
+The suite checks effective memory, swap, PID and CPU settings through the active container process's **host cgroup**. It checks file descriptor and core limits, the absence of a known host file and credential variables, missing external routes, fresh scratch space, time and output limits, and cleanup after a disposable controller exits. Cgroup readback demonstrates configured kernel limits. OOM verdict attribution, CPU throttling and PID exhaustion under load still require validation on the chosen host. Credential canaries cover specific paths and names. Image provenance, daemon configuration, host patch level and the controller's database credentials remain part of the trusted boundary.
+
+## Browser-to-judge acceptance run
+
+1. Start the database, publisher, API and HTTPS frontend using the repository README. Start with a fresh learner and an empty worker pool. Open Sensor Basics in Practice, select Quiet Spell, sign in and save a draft. Try both Run sample and Submit. After any previous heartbeat expires, both actions must return 503 and history must stay empty.
+2. After the host gate passes, provision a separate login in the database with `CREATE ROLE judge_service LOGIN IN ROLE judge_worker;` and set its password interactively with `\password judge_service`. Provide the worker DSN through the service secret manager with TLS server verification. Launch `python -m judge` on the worker with all four service variables. A successful probe allows the controller to heartbeat and claim work.
+3. Run a selected public example. The same-origin Next.js proxy forwards the authenticated POST to `/api/v1/executions` with CSRF and an idempotency key. The API atomically queues the source, revision, image and selection in PostgreSQL. The browser polls `GET /api/v1/executions/{id}`. The worker claims a lease, starts a fresh guest per case, compares output in the trusted controller, and finalizes using the lease token. A passing sample should display public feedback and zero solved.
+4. Submit a correct, independently authored solution twice with distinct request keys. Each submission should show one aggregate verdict. History should show two accepted submissions, and `GET /api/v1/me/tracks/sensor-basics/progress` should contain one solved exercise UUID. Reopen both `/tracks/sensor-basics` and `/tracks/sensor-basics/map`. Both should show that exercise solved and the same count. Retrying a single request key with its original body should return the original job ID.
+5. If a controller dies after admission, its heartbeat can remain fresh for up to 20 seconds. A real job can therefore exist during loss of capacity. Its lease expires, retries are fenced, and exhausted or abandoned work ends with `system_error`. History retains the actual job. An infrastructure failure must never produce an accepted verdict. Record status codes, job IDs, aggregate verdicts and counts only. Omit credentials, submitted source and case data.
