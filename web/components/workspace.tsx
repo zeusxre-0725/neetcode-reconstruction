@@ -187,5 +187,5 @@ function Solution({ problem, language }: {
   {selectedExample && <div className="sample-preview"><pre>{JSON.stringify(selectedExample.input, null, 2)}</pre><small>Expected output</small><pre>{JSON.stringify(selectedExample.expected)}</pre></div>}
   {userId ? <div className="actions"><button disabled={!ready || running || !!alternative} onClick={() => void save()}><Save size={15}/>Save draft</button><button disabled={running || !example} onClick={() => void run('sample')}><Play size={15}/>Run sample</button><button className="primary" disabled={running} onClick={() => void run('submit')}><Send size={15}/>Submit</button></div> : session && <Login>Sign in to save and run</Login>}
   {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error} {!ready && <button onClick={() => { fail(''); reload(n => n + 1); }}>Reload draft</button>}</p>}
-  {result && <Result key={result.id} id={result.id} delay={result.delay}/>}</div></>;
+  {result && <Result key={result.id} id={result.id} delay={result.delay} examples={problem.examples}/>}</div></>;
 }

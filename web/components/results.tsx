@@ -1,10 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { api, errorMessage } from '@/lib/api';
-import type { Attempt } from '@/lib/types';
-export function Result({ id, delay = 1 }: {
+import type { Attempt, Problem } from '@/lib/types';
+import { sampleLabel } from '@/lib/workflow';
+export function Result({ id, delay = 1, examples }: {
     id: string;
     delay?: number;
+    examples?: Problem['examples'];
 }) {
     const [attempt, setAttempt] = useState<Attempt | null>(null), [error, fail] = useState(''), [retry, setRetry] = useState(0);
     useEffect(() => {
@@ -44,6 +46,6 @@ export function Result({ id, delay = 1 }: {
     }, [id, delay, retry]);
     return <div className="result"><h3>Execution result</h3><p role="status">{attempt?.verdict?.replaceAll('_', ' ') ?? attempt?.state ?? 'Checking execution…'}</p>
     {error && <p role="alert">{error} <button onClick={() => setRetry(i => i + 1)}>Retry result</button></p>}
-    {attempt?.mode === 'sample' && attempt.cases?.map((c, i) => <div key={c.caseId}><strong>Selected example {i + 1}</strong> · {c.outcome}{'actual' in c && <pre>{JSON.stringify(c.actual, null, 2)}</pre>}</div>)}
+    {attempt?.mode === 'sample' && attempt.cases?.map(c => <div key={c.caseId}><strong>{sampleLabel(c.caseId, examples)}</strong> · {c.outcome}{'actual' in c && <pre>{JSON.stringify(c.actual, null, 2)}</pre>}</div>)}
     {attempt?.detailsAvailable === false && <small>Detailed feedback has expired.</small>}</div>;
 }

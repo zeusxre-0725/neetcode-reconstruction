@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-const files=ts.sys.readDirectory('.', ['.ts','.tsx'], ['node_modules','.next','public'], ['app/**/*','components/**/*','lib/**/*']);
+const files=ts.sys.readDirectory('.', ['.ts','.tsx'], ['node_modules','.next','public'], ['app/**/*','components/**/*','lib/**/*','dev/fixtures/**/*']);
 let issues=0;
 for(const file of files){
   const tree=ts.createSourceFile(file,readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true);
