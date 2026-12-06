@@ -2,26 +2,27 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as Monaco from 'monaco-editor';
 type Library = typeof Monaco;
-type Loader = {
-    config: (o: object) => void;
-    (modules: string[], done: (library: Library) => void, fail: (e: unknown) => void): void;
-};
 let loading: Promise<Library> | undefined;
 function load() {
     if (!loading) {
-        loading = new Promise<Library>((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = '/monaco/vs/loader.js';
-            script.onload = () => {
-                const loader = (window as unknown as {
-                    require: Loader;
-                }).require;
-                loader.config({ paths: { vs: '/monaco/vs' } });
-                loader(['vs/editor/editor.main'], resolve, reject);
-            };
-            script.onerror = () => reject(new Error('Editor unavailable.'));
-            document.head.append(script);
+        const workers: Record<string, string> = {
+            css: 'css', scss: 'css', less: 'css', html: 'html', handlebars: 'html',
+            razor: 'html', json: 'json', typescript: 'ts', javascript: 'ts',
+        };
+        globalThis.MonacoEnvironment = {
+            getWorkerUrl: (_, label) => '/monaco/' + (workers[label] ?? 'editor') + '.worker.js',
+        };
+        const stylesheet = new Promise<void>((resolve, reject) => {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = '/monaco/editor.css';
+            link.onload = () => resolve();
+            link.onerror = () => reject(new Error('Editor styles unavailable.'));
+            document.head.append(link);
         });
+        const url = '/monaco/editor.js';
+        loading = Promise.all([stylesheet, import(/* webpackIgnore: true */ url)])
+            .then(([, library]) => library as Library);
     }
     return loading;
 }

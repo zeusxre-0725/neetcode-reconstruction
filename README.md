@@ -63,6 +63,8 @@ The problem has a stable UUID and a separate immutable revision UUID. Practice r
 
 ## Start the frontend
 
+For independent frontend development with synthetic sessions, in-memory drafts, and repeatable browser tests, follow the [frontend development guide](web/DEVELOPMENT.md).
+
 Use Node 22.20+ and npm. In a second terminal:
 
 ```sh
