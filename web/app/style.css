@@ -830,3 +830,11 @@ pre {
     overflow-wrap: anywhere;
   }
 }
+
+.fixture-banner {
+  padding: 6px 18px;
+  background: #fff1cf;
+  color: #4c340b;
+  text-align: center;
+  font-weight: 600;
+}

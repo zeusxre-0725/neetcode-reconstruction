@@ -1,13 +1,19 @@
 import { boundedBody } from './bounded-body.ts';
+import { fixtureCsrfToken, fixtureOrigin, fixtureRequestHeaders } from './upstream.ts';
 export async function forward(request: Request, segments: string[], origin: string, send: typeof fetch = fetch) {
     const url = new URL(request.url);
     if (segments.some(part => part === "." || part === ".." || part.includes("/")))
         return new Response(null, { status: 400 });
     const path = segments.map(encodeURIComponent).join('/');
-    const headers = new Headers();
+    const fixture = origin === fixtureOrigin;
+    const csrfToken = request.headers.get('x-csrf-token');
+    // Each mode accepts only its own kind of write token.
+    if (csrfToken && fixture !== (csrfToken === fixtureCsrfToken))
+        return Response.json({ error: { code: 'csrf_failed', message: 'Invalid request token.', requestId: crypto.randomUUID() } }, { status: 403 });
+    const headers = new Headers(fixture ? fixtureRequestHeaders : undefined);
     for (const name of ['accept', 'content-type', 'cookie', 'origin', 'if-match', 'if-none-match', 'idempotency-key', 'x-csrf-token']) {
         const value = request.headers.get(name);
-        if (value)
+        if (value && !(fixture && name === 'cookie'))
             headers.set(name, value);
     }
     let upstream: Response;
@@ -25,7 +31,7 @@ export async function forward(request: Request, segments: string[], origin: stri
         if (value)
             out.set(name, value);
     }
-    for (const cookie of upstream.headers.getSetCookie())
+    for (const cookie of fixture ? [] : upstream.headers.getSetCookie())
         out.append('set-cookie', cookie);
     return new Response(upstream.body, { status: upstream.status, headers: out });
 }

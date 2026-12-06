@@ -3,6 +3,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
+    "dev:mock": "node --experimental-strip-types dev/dev-mock.mjs",
+    "test:browser": "python3 tests/browser/regression.py",
+    "test:artifacts": "node scripts/check-production-artifacts.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
