@@ -1,4 +1,9 @@
 'use client';
-export default function ErrorPage({ reset }: {
-    reset: () => void;
-}) { return <section><h1>Workspace unavailable</h1><p>The service could not load this page.</p><button onClick={reset}>Try again</button></section>; }
+import { Button, Feedback, PageHeader } from '@/components/ui';
+
+export default function ErrorPage({ reset }: { reset: () => void }) {
+    return <section className="page-state"><PageHeader title="Workspace unavailable" />
+        <Feedback tone="error">The service could not load this page.</Feedback>
+        <Button onClick={reset}>Try again</Button>
+    </section>;
+}

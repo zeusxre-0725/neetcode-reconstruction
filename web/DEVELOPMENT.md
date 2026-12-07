@@ -24,6 +24,16 @@ Open the local frontend on **http://127.0.0.1:3011**. Every page displays **Deve
 
 Each launch creates a deterministic catalog, one shared demo identity in the signed-in scenarios and fresh in-memory storage. Drafts, previous request IDs and submissions belong to that process. Tabs with the same browser origin can retain guest text and last-viewed IDs in sessionStorage. Use a fresh browser tab or profile for a clean walkthrough. Sign-out switches the fixture process to guest. Restart it to select a synthetic identity again.
 
+## Design system
+
+See [the design guide](DESIGN.md) for tokens, the responsive shell and keyboard controls. Open `/dev/components` on a development server to inspect the shared components. To check both themes and save screenshots, stop the mock server and run this from `web/`:
+
+```sh
+python3 tests/browser/design_system.py --screenshots /tmp/fieldwork-design
+```
+
+This suite starts its own development services. Run it separately from the existing browser suite because both use the same loopback ports.
+
 ## Normal backend development
 
 Start PostgreSQL and the FastAPI catalog using the root README or the saved cloud startup instructions. Then run:

@@ -1,3 +1,5 @@
+import { LoadingState } from '@/components/ui';
+
 export default function Loading() {
-    return <p role="status">Loading learning workspace…</p>;
+    return <section><LoadingState skeleton>Loading learning workspace…</LoadingState></section>;
 }

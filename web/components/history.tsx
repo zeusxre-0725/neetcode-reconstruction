@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { api, errorMessage } from '@/lib/api';
 import type { HistoryRow, Page } from '@/lib/types';
 import { Login, useSession } from './session';
-import { Result } from './results';
+import { Result, attemptTone } from './results';
+import { Badge, Button, Card, EmptyState, Feedback, LoadingState, Select } from './ui';
 export function History() {
     const { session, error: authError } = useSession(), signed = Boolean(session?.user);
     const [page, setPage] = useState<Page<HistoryRow> | null>(null), [error, fail] = useState(''), [mode, setMode] = useState(''), [busy, loading] = useState(false), [selected, select] = useState(''), [nonce, retry] = useState(0);
@@ -36,14 +37,29 @@ export function History() {
             loading(false);
         }
     }
-    if (!session)
-        return <p>{authError || 'Checking session…'}</p>;
-    if (!signed)
-        return <div className="empty"><h2>Sign in to view your attempts</h2><p>Your sample runs and graded submissions appear here.</p><Login /></div>;
-    return <><label className="mode">Execution type <select disabled={busy} value={mode} onChange={e => setMode(e.target.value)}><option value="">All attempts</option><option value="sample">Sample runs</option><option value="submit">Submissions</option></select></label>
-  {error && <p role="alert">{error} <button onClick={() => retry(n => n + 1)}>Retry</button></p>}{!page && !error && <p>Loading history…</p>}{page?.items.length === 0 && <p className="empty">Your first execution will appear here.</p>}
-  {page?.items.map(r => <article className="attempt" key={r.id}><div><span className="eyebrow">{r.mode} · {r.language}</span><h3>{r.problemSlug}</h3><time dateTime={r.createdAt}>{new Date(r.createdAt).toLocaleString()}</time><small>Revision {r.revisionId}</small></div><div className="attempt-links"><span className="pill">{r.verdict?.replaceAll('_', ' ') ?? r.state}</span><button onClick={() => select(selected === r.id ? '' : r.id)} aria-expanded={selected === r.id}>Attempt details</button><Link href={'/exercises/' + r.problemSlug}>Resume exercise</Link></div>{selected === r.id && <AttemptDetail key={r.id} id={r.id}/>}</article>)}
-  {page?.nextCursor && <button disabled={busy} onClick={() => void more()}>Load more attempts</button>}</>;
+    if (!session) return authError ? <Feedback tone="error">{authError}</Feedback> : <LoadingState>Checking session…</LoadingState>;
+    if (!signed) return <EmptyState title="Sign in to view your attempts" action={<Login />}>
+        Your sample runs and graded submissions appear here.
+    </EmptyState>;
+
+    return <><label className="mode">Execution type
+        <Select disabled={busy} value={mode} onChange={e => setMode(e.target.value)}>
+            <option value="">All attempts</option><option value="sample">Sample runs</option><option value="submit">Submissions</option>
+        </Select></label>
+        {error && <Feedback tone="error">{error} <Button onClick={() => retry(n => n + 1)}>Retry</Button></Feedback>}
+        {!page && !error && <LoadingState skeleton>Loading history…</LoadingState>}
+        {page?.items.length === 0 && <EmptyState title="Your first execution will appear here." />}
+        {page?.items.map(r => <Card className="attempt" key={r.id}><div>
+            <span className="eyebrow">{r.mode === 'sample' ? 'Sample run' : 'Submission'} · {r.language}</span>
+            <h2>{r.problemSlug}</h2><time dateTime={r.createdAt}>{new Date(r.createdAt).toLocaleString()}</time>
+            <small>Revision {r.revisionId}</small>
+        </div><div className="attempt-links">
+            <Badge tone={attemptTone(r.verdict)}>{r.verdict?.replaceAll('_', ' ') ?? r.state}</Badge>
+            <Button onClick={() => select(selected === r.id ? '' : r.id)} aria-expanded={selected === r.id}>Attempt details</Button>
+            <Link href={'/exercises/' + encodeURIComponent(r.problemSlug)}>Resume exercise</Link>
+        </div>{selected === r.id && <AttemptDetail key={r.id} id={r.id} />}</Card>)}
+        {page?.nextCursor && <Button disabled={busy} onClick={() => void more()}>Load more attempts</Button>}
+    </>;
 }
 function AttemptDetail({ id }: {
     id: string;
@@ -59,5 +75,5 @@ function AttemptDetail({ id }: {
     catch (e) {
         fail(errorMessage(e));
     } }
-    return <div className="attempt-detail"><Result id={id}/>{source === null ? <button onClick={() => void read()}>View submitted source</button> : <pre>{source}</pre>}{error && <p role="alert">{error}</p>}</div>;
+    return <div className="attempt-detail"><Result id={id}/>{source === null ? <Button onClick={() => void read()}>View submitted source</Button> : <pre>{source}</pre>}{error && <Feedback tone="error">{error}</Feedback>}</div>;
 }
