@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import nextConfig from '../next.config.mjs';
 import { forward } from '../lib/proxy.ts';
 import { fixtureOrigin, upstream } from '../lib/upstream.ts';
 import { inspectProduction } from '../scripts/check-production-artifacts.mjs';
@@ -13,6 +14,14 @@ import { inspectProduction } from '../scripts/check-production-artifacts.mjs';
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const marker = { 'x-fieldwork-fixture': 'development' };
 const csrf = 'fieldwork-fixture-csrf';
+
+test('development access logging excludes OIDC callbacks and keeps normal API requests', () => {
+    const { ignore } = nextConfig('phase-development-server').logging.incomingRequests;
+    const excluded = url => ignore.some(pattern => pattern.test(url));
+    assert.ok(excluded('/api/v1/auth/callback?code=synthetic'));
+    assert.ok(excluded('/api/v1/auth/%63allback/?unknown=synthetic'));
+    assert.equal(excluded('/api/v1/session?view=guest'), false);
+});
 
 test('only explicit development mode selects the reserved fixture upstream', () => {
     const real = 'http://api.internal:8000';

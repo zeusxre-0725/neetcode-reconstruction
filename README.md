@@ -48,6 +48,14 @@ export AUTH_SECRET="$(python -c 'from cryptography.fernet import Fernet; print(F
 uvicorn catalog_api.main:app --host 127.0.0.1 --port 8000
 ```
 
+Uvicorn records the OIDC callback method, path and status. Its callback access entry omits the entire query, its ASGI trace omits the callback scope, and unexpected callback exceptions use a generic diagnostic. Other access logs retain their usual format. Keep HTTP wire debugging, header/body capture and exception-local capture disabled in identity environments.
+
+**Use only synthetic identities and disposable codes with `next dev`.** In the normal development build, Next.js 16.4.5 writes the callback query to `web/.next/dev/trace`. A synthetic marker appeared in `tags.url` on the `handle-request` and `memory-usage` spans and in `tags.path` on `render-path`. Next's development server takes these values from `req.url`; it starts `handle-request` before the application route runs. Its JSON trace reporter writes the spans independently of the console filter. The pinned version exposes no supported per-route field redactor for this file. Treat development traces as sensitive and exclude them from shared diagnostics.
+
+**Production routing requirement.** At the public HTTPS ingress, give the exact path `/api/v1/auth/callback` a direct upstream route to FastAPI ahead of the general Next.js route. Keep the registered public URL equal to `APP_ORIGIN` plus that path. Forward the original query and browser cookies to FastAPI, and pass its redirect and `Set-Cookie` headers back to the browser. With this routing, Next.js never receives the callback. The repository's catch-all Next.js API route would otherwise proxy it; the repository does not provision or attest the ingress rule.
+
+Before enabling real sign-in, send a callback with a unique synthetic marker through the deployed public origin. Confirm FastAPI receives it, the Next.js upstream receives no callback, and the marker is absent from ingress access and error logs, APM spans and exports, and hosting or deployment logs. Configure those systems to omit query strings, cookies and authorization headers, including on error responses.
+
 Generate the two keys once per development environment. Save their values in a password manager or a permission-restricted, ignored local environment file and export them before subsequent launches. Rerunning the generation commands replaces the keys. The API reads the process environment; it does not automatically load a root `.env` file. OpenAPI is at `/openapi.json` and the interactive documentation at `/docs`.
 
 ```sh
@@ -73,7 +81,7 @@ npm ci
 API_INTERNAL_URL=http://127.0.0.1:8000 npm run dev -- --experimental-https
 ```
 
-Open `https://localhost:3000`. Use a locally trusted development certificate. If you already have one, pass `--experimental-https-key <key> --experimental-https-cert <cert>` as well. Public browsing works before identity configuration. For sign-in, register the exact callback `https://localhost:3000/api/v1/auth/callback` at an HTTPS OpenID Connect provider supporting PKCE S256, RS256 ID tokens and client-secret basic authentication. Set the three OIDC variables in the API environment and keep the Fernet key stable. The browser's origin must match APP_ORIGIN. The Next.js API route forwards cookies and redirects to FastAPI on the same browser origin.
+Open `https://localhost:3000`. Use a locally trusted development certificate. If you already have one, pass `--experimental-https-key <key> --experimental-https-cert <cert>` as well. Public browsing works before identity configuration. For synthetic development sign-in, register the exact callback `https://localhost:3000/api/v1/auth/callback` at an HTTPS OpenID Connect provider supporting PKCE S256, RS256 ID tokens and client-secret basic authentication. Set the three OIDC variables in the API environment and keep the Fernet key stable. The browser's origin must match APP_ORIGIN. The Next.js API route forwards cookies and redirects to FastAPI on the same browser origin.
 
 ## Exercise the learner workflow
 

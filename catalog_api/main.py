@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException
 
 from . import cursors
 from .body_limit import LearnerBodyLimit
+from .callback_logs import CallbackExceptionBoundary, configure_uvicorn_logs
 from .models import (
     Difficulty, Editorial, Error, ErrorEnvelope, Page, Problem, ProblemSummary,
     PublicModel, Track, TrackSummary,
@@ -31,6 +32,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
+configure_uvicorn_logs()
 app = FastAPI(title="Learning platform", version="1", lifespan=lifespan)
 router = APIRouter(
     prefix="/api/v1",
@@ -246,3 +248,6 @@ async def private_cache_policy(request: Request, call_next):
     if path == "/api/v1/session" or path.startswith(("/api/v1/auth/", "/api/v1/me/", "/api/v1/executions")):
         response.headers["Cache-Control"] = "private, no-store"
     return response
+
+
+app.add_middleware(CallbackExceptionBoundary)
