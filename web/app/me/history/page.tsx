@@ -1,2 +1,6 @@
 import { History } from '@/components/history';
-export default function HistoryPage() { return <section><div className="eyebrow">Learner workspace</div><h1>My history</h1><History /></section>; }
+import { PageHeader } from '@/components/ui';
+
+export default function HistoryPage() {
+    return <section className="history-page"><PageHeader eyebrow="Learner workspace" title="My history" /><History /></section>;
+}

@@ -8,15 +8,17 @@ import { draftHeaders, executionRequest } from '@/lib/workflow';
 import { Login, useSession } from './session';
 import { CodeEditor } from './code-editor';
 import { Result } from './results';
+import { Tabs } from './tabs';
+import { Button, Card, Feedback, LoadingState, Select } from './ui';
 export function Workspace({ problem }: {
     problem: Problem;
 }) {
     const [language, setLanguage] = useState(problem.languages[0].id);
-    const [tab, setTab] = useState('Statement'), [editorial, setEditorial] = useState(''), [readerError, failReader] = useState('');
+    const [editorial, setEditorial] = useState(''), [readerError, failReader] = useState('');
     async function selectTab(next: string) {
-        setTab(next);
         if (next !== 'Editorial' || editorial)
             return;
+        failReader('');
         try {
             const r = await api<{
                 revisionId: string;
@@ -31,10 +33,33 @@ export function Workspace({ problem }: {
             failReader(errorMessage(e));
         }
     }
-    return <div className="workspace"><article className="panel"><div className="tabs">{['Statement', 'Hints', 'Editorial'].map(t => <button key={t} aria-pressed={t === tab} onClick={() => void selectTab(t)}>{t}</button>)}</div>
-  <div className="reader">{tab === 'Statement' ? <><h2>Problem statement</h2><Markdown skipHtml>{problem.statementMd}</Markdown><h2>Examples</h2>{problem.examples.map((e, i) => <details key={e.id} open={i === 0}><summary>Example {i + 1}</summary><small>Input</small><pre>{JSON.stringify(e.input, null, 2)}</pre><small>Expected output</small><pre>{JSON.stringify(e.expected, null, 2)}</pre></details>)}</> : tab === 'Hints' ? <><h2>Hints</h2>{problem.hints.length ? problem.hints.map((h, i) => <details key={i}><summary>Hint {i + 1}</summary><Markdown skipHtml>{h}</Markdown></details>) : <p>No hints available.</p>}</> : <><h2>Editorial</h2>{readerError ? <p role="alert">{readerError}</p> : editorial ? <Markdown skipHtml>{editorial}</Markdown> : <p>Loading editorial…</p>}</>}</div></article>
-  <div className="panel"><div className="editor-head"><h2><Code2 size={19}/> Solution</h2><label>Language <select value={language} onChange={e => setLanguage(e.target.value)}>{problem.languages.map(l => <option key={l.id}>{l.id}</option>)}</select></label></div>
-  <Solution key={problem.revisionId + language} problem={problem} language={language}/></div></div>;
+    const resources = [
+        { label: 'Statement', content: <>
+            <h2>Problem statement</h2><Markdown skipHtml>{problem.statementMd}</Markdown>
+            <h2>Examples</h2>{problem.examples.map((e, i) => <details key={e.id} open={i === 0}>
+                <summary>Example {i + 1}</summary><small>Input</small><pre>{JSON.stringify(e.input, null, 2)}</pre>
+                <small>Expected output</small><pre>{JSON.stringify(e.expected, null, 2)}</pre>
+            </details>)}
+        </> },
+        { label: 'Hints', content: <><h2>Hints</h2>
+            {problem.hints.length ? problem.hints.map((hint, i) => <details key={i}>
+                <summary>Hint {i + 1}</summary><Markdown skipHtml>{hint}</Markdown>
+            </details>) : <p>No hints available.</p>}
+        </> },
+        { label: 'Editorial', content: <><h2>Editorial</h2>
+            {readerError ? <Feedback tone="error">{readerError} <Button onClick={() => void selectTab('Editorial')}>Retry editorial</Button></Feedback>
+                : editorial ? <Markdown skipHtml>{editorial}</Markdown> : <LoadingState>Loading editorial…</LoadingState>}
+        </> },
+    ];
+    return <div className="workspace"><Card>
+        <Tabs label="Exercise resources" items={resources} onSelect={next => void selectTab(next)} />
+    </Card><Card>
+        <div className="editor-head"><h2><Code2 size={19} aria-hidden="true" /> Solution</h2>
+            <label>Language <Select value={language} onChange={e => setLanguage(e.target.value)}>
+                {problem.languages.map(l => <option key={l.id}>{l.id}</option>)}
+            </Select></label></div>
+        <Solution key={problem.revisionId + language} problem={problem} language={language} />
+    </Card></div>;
 }
 function Solution({ problem, language }: {
     problem: Problem;
@@ -182,10 +207,10 @@ function Solution({ problem, language }: {
     return <><div className="editor-options"><label className="inline"><input type="checkbox" checked={plain} onChange={e => setPlain(e.target.checked)}/> Plain-text editor</label></div>
   <CodeEditor source={source} onChange={change} plain={plain} language={language} revision={problem.revisionId}/>
   <div className="editor-controls">{alternative && <div className="conflict"><h3>{alternative.title}</h3><pre>{alternative.source}</pre>
-  <button onClick={() => { change(alternative.source); setAlternative(null); sessionStorage.removeItem(guest); fail(''); }}>Use this version</button> <button onClick={() => { setAlternative(null); sessionStorage.removeItem(guest); fail(''); }}>Keep editor text</button></div>}
-  <label>Sample input <select value={example} onChange={e => setExample(e.target.value)}>{problem.examples.map((e, i) => <option key={e.id} value={e.id}>Example {i + 1}</option>)}</select></label>
+  <Button onClick={() => { change(alternative.source); setAlternative(null); sessionStorage.removeItem(guest); fail(''); }}>Use this version</Button> <Button onClick={() => { setAlternative(null); sessionStorage.removeItem(guest); fail(''); }}>Keep editor text</Button></div>}
+  <label>Sample input <Select value={example} onChange={e => setExample(e.target.value)}>{problem.examples.map((e, i) => <option key={e.id} value={e.id}>Example {i + 1}</option>)}</Select></label>
   {selectedExample && <div className="sample-preview"><pre>{JSON.stringify(selectedExample.input, null, 2)}</pre><small>Expected output</small><pre>{JSON.stringify(selectedExample.expected)}</pre></div>}
-  {userId ? <div className="actions"><button disabled={!ready || running || !!alternative} onClick={() => void save()}><Save size={15}/>Save draft</button><button disabled={running || !example} onClick={() => void run('sample')}><Play size={15}/>Run sample</button><button className="primary" disabled={running} onClick={() => void run('submit')}><Send size={15}/>Submit</button></div> : session && <Login>Sign in to save and run</Login>}
-  {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error} {!ready && <button onClick={() => { fail(''); reload(n => n + 1); }}>Reload draft</button>}</p>}
+  {userId ? <div className="actions"><Button disabled={!ready || running || !!alternative} onClick={() => void save()}><Save size={15} aria-hidden="true" />Save draft</Button><Button disabled={running || !example} onClick={() => void run('sample')}><Play size={15} aria-hidden="true" />Run sample</Button><Button variant="primary" disabled={running} onClick={() => void run('submit')}><Send size={15} aria-hidden="true" />Submit</Button></div> : session && <Login>Sign in to save and run</Login>}
+  {notice && <Feedback tone="success">{notice}</Feedback>}{error && <Feedback tone="error">{error} {!ready && <Button onClick={() => { fail(''); reload(n => n + 1); }}>Reload draft</Button>}</Feedback>}
   {result && <Result key={result.id} id={result.id} delay={result.delay} examples={problem.examples}/>}</div></>;
 }
