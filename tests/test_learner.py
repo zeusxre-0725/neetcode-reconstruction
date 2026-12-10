@@ -89,10 +89,15 @@ def test_execution_workflow_and_shared_credit(client, accounts, db):
         return client.post(BASE + "/executions", headers={"Idempotency-Key":str(key)}, json=body)
 
     assert client.get(progress).json()["solved"] == 0
-    unavailable = enqueue("sample", uuid4())
-    assert unavailable.status_code == 503
+    for mode in ("sample", "submit"):
+        unavailable = enqueue(mode, uuid4())
+        assert unavailable.status_code == 503
     assert client.get(BASE + "/me/executions").json()["items"] == []
     db.execute(sql.SQL("SELECT judge.heartbeat({}, {})").format(sql.Literal(uuid4()), sql.Literal(image)).as_string())
+    practice = client.get(BASE + "/tracks/sensor-basics/problems").json()["items"]
+    roadmap = client.get(BASE + "/tracks/sensor-basics/problems?topic=reading-streams").json()["items"]
+    for rows in (practice, roadmap):
+        assert exercise["id"] in [row["id"] for row in rows]
     for mode, outcome in (("sample","sample_passed"), ("submit","accepted"), ("submit","accepted")):
         key = uuid4()
         response = enqueue(mode, key)
@@ -107,7 +112,10 @@ def test_execution_workflow_and_shared_credit(client, accounts, db):
         assert details["verdict"] == outcome
         if mode == "submit":
             assert "cases" not in details
-        assert client.get(progress).json()["solved"] == (0 if mode == "sample" else 1)
+        shared = client.get(progress).json()
+        assert shared["solved"] == (0 if mode == "sample" else 1)
+        solved = [row["problemId"] for row in shared["items"] if row["status"] == "solved"]
+        assert solved == ([] if mode == "sample" else [exercise["id"]])
 
     history = client.get(BASE + "/me/executions").json()["items"]
     assert len(history) == 3
