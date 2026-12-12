@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { ChevronRight, History, Layers2, LibraryBig, LogOut, Menu, PanelsTopLeft, Route, UserRound, X } from 'lucide-react';
+import { ChevronRight, Compass, History, LayoutDashboard, Layers2, LibraryBig, LogOut, Menu, PanelsTopLeft, Route, UserRound, X } from 'lucide-react';
 import { Button, IconButton } from './ui';
 import { Login, useSession } from './session';
 import { ThemeControl } from './theme';
@@ -11,7 +11,7 @@ import type { Theme } from './theme-preference';
 
 function Brand({ onClick }: { onClick?: () => void }) {
     return (
-        <Link className="brand" aria-label="Fieldwork home" href="/" onClick={onClick}>
+        <Link className="brand" aria-label="Fieldwork home" href="/dashboard" onClick={onClick}>
             <span className="brand-mark"><Layers2 size={20} strokeWidth={2.2} aria-hidden="true" /></span>
             Fieldwork
         </Link>
@@ -54,6 +54,8 @@ export function Shell({ children, initialTheme }: { children: ReactNode; initial
     const workspace = path.startsWith('/exercises/');
     const track = path.match(/^\/tracks\/([^/]+)/)?.[1];
     const links = [
+        { href: '/dashboard', title: 'Dashboard', icon: LayoutDashboard, active: path === '/dashboard' },
+        { href: '/explore', title: 'Explore', icon: Compass, active: path === '/explore' },
         { href: '/', title: 'Practice library', icon: LibraryBig, active: path === '/' || (!!track && !path.endsWith('/map')) },
         { href: track ? '/tracks/' + track + '/map' : '/roadmaps', title: 'Roadmaps', icon: Route, active: path.endsWith('/map') || path === '/roadmaps' },
         { href: '/me/history', title: 'My history', icon: History, active: path === '/me/history' },

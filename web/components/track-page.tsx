@@ -1,5 +1,5 @@
 import { published } from '@/lib/server';
-import { problemQuery, trackFilters, type SearchParams } from '@/lib/workflow';
+import { exploreContext, problemQuery, trackFilters, type SearchParams } from '@/lib/workflow';
 import type { Track, Page, Row } from '@/lib/types';
 import { TrackView } from './track';
 export type TrackProps = {
@@ -11,7 +11,8 @@ export type TrackProps = {
 export async function TrackPage({ params, searchParams, map = false }: TrackProps & {
     map?: boolean;
 }) {
-    const { slug } = await params, filters = trackFilters(await searchParams);
+    const { slug } = await params, query = await searchParams;
+    const filters = trackFilters(query), context = exploreContext(query);
     const [track, initial] = await Promise.all([published<Track>('/tracks/' + encodeURIComponent(slug)), published<Page<Row>>(problemQuery(slug, filters))]);
-    return <TrackView key={slug + JSON.stringify(filters) + map} track={track} initial={initial} filters={filters} map={map}/>;
+    return <TrackView key={slug + JSON.stringify(filters) + map} track={track} initial={initial} filters={filters} context={context} map={map}/>;
 }

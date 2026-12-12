@@ -49,9 +49,15 @@ export type Problem = {
     }[];
 };
 export type Progress = {
+    catalogVersion: number;
     total: number;
     solved: number;
     starred: number;
+    topics: {
+        topicId: string;
+        total: number;
+        solved: number;
+    }[];
     items: {
         problemId: string;
         status: string;
