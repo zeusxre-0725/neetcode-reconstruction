@@ -39,5 +39,14 @@ export function useSession() { return useContext(Context)!; }
 export function Login({ children = 'Sign in' }: {
     children?: ReactNode;
 }) {
-    return <a className="button primary" href="/api/v1/auth/login" onClick={e => { e.currentTarget.href = '/api/v1/auth/login?returnTo=' + encodeURIComponent(location.pathname + location.search); }}>{children}</a>;
+    return <a className="button primary" href="/api/v1/auth/login" onClick={event => {
+        // The backend currently accepts return paths for the practice routes only.
+        if (location.pathname === '/dashboard' || location.pathname === '/explore') {
+            event.currentTarget.href = '/api/v1/auth/login';
+            return;
+        }
+        const destination = location.pathname + location.search;
+        event.currentTarget.href = '/api/v1/auth/login?returnTo=' +
+            encodeURIComponent(destination.length <= 2048 ? destination : location.pathname);
+    }}>{children}</a>;
 }

@@ -1,0 +1,74 @@
+.page > header,
+.page > nav {
+    margin-block-end: var(--space-6);
+}
+
+.page > nav {
+    margin-block-start: var(--space-6);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-4);
+    overflow-wrap: anywhere;
+}
+
+.domain,
+.available,
+.other {
+    padding: var(--space-5);
+}
+
+.available,
+.other {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-5);
+    align-items: center;
+}
+
+.available {
+    grid-column: 1 / -1;
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.copy {
+    flex: 2 1 24rem;
+    min-width: 0;
+}
+
+.copy p {
+    margin-top: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    max-width: 66ch;
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    color: var(--text-muted);
+    margin-bottom: var(--space-4);
+}
+
+.available .status {
+    justify-content: start;
+    color: var(--accent);
+}
+
+.roadmap {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-1);
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.available .roadmap {
+    border-radius: var(--radius);
+    padding: var(--space-4);
+    background: var(--accent-soft);
+}

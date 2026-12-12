@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { problemQuery, draftHeaders, executionRequest, exerciseHref, exerciseBackLink, trackHref, sampleLabel } from '../lib/workflow.ts';
+import { exploreContext, exploreHref, trackFilters, problemQuery, draftHeaders, executionRequest, exerciseHref, exerciseBackLink, trackHref, sampleLabel } from '../lib/workflow.ts';
 test('track filters preserve the query when paging', () => {
   assert.equal(problemQuery('a/b', { q: 'term',topic:'arrays'}, 'cursor'), '/tracks/a%2Fb/problems?q=term&topic=arrays&cursor=cursor');
   assert.equal(problemQuery('basics', { q:'' }), '/tracks/basics/problems');
@@ -47,4 +47,26 @@ test('sample labels follow published case identity for single, reordered and his
   assert.deepEqual(['third', 'first'].map(id => sampleLabel(id, examples)), ['Selected example 3', 'Selected example 1']);
   assert.equal(sampleLabel('old-case', examples), 'Selected sample');
   assert.equal(sampleLabel('second'), 'Selected sample');
+});
+
+test('discovery and completion survive practice navigation without changing the public query', () => {
+  const context = { from: 'explore', search: 'C++ & α', availability: 'available', exploreCursor: 'page_2-A' };
+  const filters = { q: 'streams', difficulty: 'easy', completion: 'attempted' };
+  const exercise = new URL(exerciseHref('quiet-spell', 'sensor-basics', true, filters, context), 'https://frontend.test');
+  const back = exerciseBackLink(Object.fromEntries(exercise.searchParams));
+  const parameters = Object.fromEntries(new URL(back.href, exercise.origin).searchParams);
+  assert.deepEqual(trackFilters(parameters), filters);
+  assert.deepEqual(exploreContext(parameters), context);
+  assert.equal(exploreHref(exploreContext(parameters)), '/explore?search=C%2B%2B+%26+%CE%B1&availability=available&cursor=page_2-A');
+  assert.equal(problemQuery('sensor-basics', trackFilters(parameters), 'page_3'),
+    '/tracks/sensor-basics/problems?q=streams&difficulty=easy&cursor=page_3');
+});
+
+test('invalid discovery origins, repeated fields and unsupported completion values are ignored', () => {
+  assert.equal(exploreContext({ from: '//example.org' }), undefined);
+  assert.deepEqual(exploreContext({
+    from: 'explore', availability: 'other', search: ['one', 'two'], exploreCursor: '../home',
+  }), { from: 'explore' });
+  assert.deepEqual(trackFilters({ completion: 'complete' }), {});
+  assert.equal(exploreHref(exploreContext({ from: 'explore', search: 'a'.repeat(201) })), '/explore');
 });

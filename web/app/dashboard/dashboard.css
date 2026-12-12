@@ -1,0 +1,63 @@
+.dashboard {
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+.dashboard-grid > :only-child { grid-column: 1 / -1; }
+.dashboard-grid > :is(.loading-state, .feedback) { margin: 0; }
+.dashboard-practice, .dashboard-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(var(--space-5), 3.5cqi, var(--space-8));
+  gap: var(--space-3);
+  box-shadow: var(--shadow);
+}
+.dashboard-practice {
+  background-color: var(--accent-soft);
+  background-image: linear-gradient(110deg, var(--accent-soft) 52%, transparent),
+    radial-gradient(color-mix(in srgb, var(--accent) 25%, transparent) 1px, transparent 1px);
+  background-size: auto, 16px 16px;
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--surface));
+}
+.dashboard-practice .eyebrow { color: var(--accent); margin: 0; }
+.dashboard-practice h2 { font-size: var(--text-xl); letter-spacing: -.04em; }
+.dashboard-practice .meta, .dashboard-side h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.dashboard-practice .meta { flex-wrap: wrap; }
+.dashboard-side h2 { font-size: var(--text-md); }
+.dashboard-side h2 svg { color: var(--accent); }
+.dashboard-side p, .dashboard-practice p {
+  max-width: 48ch;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.dashboard-side div p { margin-block: var(--space-1) var(--space-2); }
+.dashboard-grid .panel > :nth-last-child(2) { margin-bottom: var(--space-3); }
+.dashboard-grid .panel > :last-child { margin-top: auto; }
+.dashboard-side .button {
+  color: var(--accent);
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+.dashboard-side .button:hover { background: var(--hover); color: var(--accent-hover); }
+.dashboard .progress-meter {
+  display: flex;
+  font-size: var(--text-sm);
+  margin-top: var(--space-2);
+}
+.dashboard .progress-meter progress { width: min(10rem, 100%); height: .8rem; }
+
+@container (max-width: 42rem) {
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+  .dashboard .track-card { flex-wrap: wrap; padding: var(--space-4); }
+  .dashboard .card-foot { width: 100%; justify-content: space-between; }
+}

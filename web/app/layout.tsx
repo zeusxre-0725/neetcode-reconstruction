@@ -10,8 +10,8 @@ import './style.css';
 import './shell.css';
 
 export const metadata = {
-    title: 'Fieldwork · Coding practice',
-    description: 'An original coding practice workspace.',
+    title: 'Fieldwork · Computer science learning',
+    description: 'Explore computer science domains, follow learning paths and practice programming.',
 };
 
 export default async function Layout({ children }: { children: ReactNode }) {

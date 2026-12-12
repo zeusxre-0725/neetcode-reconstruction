@@ -537,3 +537,15 @@ pre {
   .pill, .feedback, .skeleton span { border: 1px solid CanvasText; }
   .tabs button[aria-selected="true"], .map a[aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+.track-page .page-header > p { max-width: 66ch; }
+.map-copy { overflow-wrap: anywhere; }
+.path-suggestion { color: var(--accent); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.topic-count { font-variant-numeric: tabular-nums; }
+.map .node { font: var(--weight-semibold) var(--text-sm) var(--font-mono); }
+@media (max-width: 30rem) {
+  .map a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); }
+  .map .node, .map a > svg { grid-row: 1 / 3; }
+  .map a > svg { grid-column: 3; }
+  .topic-count { grid-column: 2; }
+}
