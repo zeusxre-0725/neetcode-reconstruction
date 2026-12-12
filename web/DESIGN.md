@@ -13,9 +13,17 @@ The application uses a slate reading surface, charcoal navigation and a restrain
 
 ## Shell and appearance
 
-The root layout supplies a shared header, navigation, account controls and main landmark. Desktop browse routes use a rail. Mobile routes and the coding workspace use a navigation button and a modal drawer. Inside the exercise, the statement and solution share the available width on desktop and stack on small screens. New destinations should enter primary navigation when their routes actually work.
+The root layout supplies a shared header, navigation, account controls and main landmark. Desktop browse routes use a rail. Mobile routes and the coding workspace use a navigation button and a modal drawer. Exercises use the full width of the shell. New destinations should enter primary navigation when their routes actually work.
 
-The Appearance selector offers System, Light and Dark. A first-party preference cookie lets the root layout output the selected theme in the initial HTML. CSS resolves System against the device preference, including live changes. The selector initializes from the same server value. Reading the cookie makes the shell request-dependent. The preference persists across reloads when the browser accepts the cookie. Reduced-motion preferences disable ornamental motion. Monaco uses its existing fixed dark palette. The plain-text editor, reader and surrounding controls follow the selected theme.
+The Appearance selector offers System, Light and Dark. A first-party preference cookie lets the root layout output the selected theme in the initial HTML. CSS resolves System against the device preference, including live changes. The selector initializes from the same server value. Reading the cookie makes the shell request-dependent. The preference persists across reloads when the browser accepts the cookie. Reduced-motion preferences disable ornamental motion. The editor wrapper observes the root theme and the system color preference. It switches Monaco between its local light and dark themes with `setTheme` while the current model stays mounted. The plain-text editor uses the same tokens as the reader.
+
+## Exercise workspace
+
+The reader, editor and test console share a single revision and language workflow. The desktop grid gives the reader 41% of the width (34–54%) and the editor 60% of the coding area height (42–68%). Drag the handles or focus a separator and use axis arrows for two percentage points per keypress. Home and End select the limits. Only these two percentages are stored as local layout preferences.
+
+Maximize editor hides the reader and console. Restore workspace or Escape restores the split. Run sample and Submit bring the console back. The editor stays mounted. Tab moves between controls, including out of Monaco by default. Use arrow keys or Home and End within a tab list, then Space or Enter to activate. Execution requires activating the corresponding button.
+
+At widths up to 960px or heights below 640px, the Problem, Code and Results controls move focus between stacked, scrollable sections. The toolbar scrolls with the document on very short screens. Widths up to 760px start in plain text. Learners can switch editors explicitly. A failed Monaco load falls back to text.
 
 ## Inspect the components
 

@@ -36,8 +36,12 @@ export function CodeEditor({ source, onChange, language, revision, plain }: {
     const host = useRef<HTMLDivElement>(null), model = useRef<Monaco.editor.ITextModel | null>(null);
     const current = useRef(source), change = useRef(onChange);
     const [failed, setFailed] = useState(false);
-    useEffect(() => { change.current = onChange; current.current = source; if (model.current && model.current.getValue() !== source)
-        model.current.setValue(source); }, [source, onChange]);
+    useEffect(() => {
+        change.current = onChange;
+        current.current = source;
+        if (model.current && model.current.getValue() !== source)
+            model.current.setValue(source);
+    }, [source, onChange]);
     useEffect(() => {
         if (plain || failed)
             return;
@@ -47,9 +51,37 @@ export function CodeEditor({ source, onChange, language, revision, plain }: {
                 return;
             const file = lib.editor.createModel(current.current, language, lib.Uri.parse('inmemory://fieldwork/' + revision + '/solution.' + language));
             model.current = file;
-            const editor = lib.editor.create(host.current, { model: file, theme: 'vs-dark', automaticLayout: true, minimap: { enabled: false }, fontSize: 14, ariaLabel: 'Solution source', scrollBeyondLastLine: false, tabSize: 4, padding: { top: 14 }, wordWrap: 'on' });
-            const listener = file.onDidChangeContent(() => change.current(file.getValue()));
-            dispose = () => { listener.dispose(); editor.dispose(); file.dispose(); model.current = null; };
+            dispose = () => { file.dispose(); model.current = null; };
+            const system = window.matchMedia('(prefers-color-scheme: dark)');
+            function palette() {
+                const theme = document.documentElement.dataset.theme;
+                return theme === 'dark' || (theme === 'system' && system.matches) ? 'vs-dark' : 'vs';
+            }
+            const editor = lib.editor.create(host.current, {
+                model: file, theme: palette(), automaticLayout: true, minimap: { enabled: false },
+                fontSize: 14, ariaLabel: 'Solution source', scrollBeyondLastLine: false,
+                tabSize: 4, padding: { top: 14 }, wordWrap: 'on', lineNumbersMinChars: 3,
+                tabFocusMode: true,
+            });
+            const sync = () => lib.editor.setTheme(palette());
+            const observer = new MutationObserver(sync);
+            observer.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+            system.addEventListener('change', sync);
+            const listener = file.onDidChangeContent(() => {
+                const value = file.getValue();
+                if (value !== current.current) {
+                    current.current = value;
+                    change.current(value);
+                }
+            });
+            dispose = () => {
+                system.removeEventListener('change', sync);
+                observer.disconnect();
+                listener.dispose();
+                editor.dispose();
+                file.dispose();
+                model.current = null;
+            };
         }).catch(() => { if (live)
             setFailed(true); });
         return () => { live = false; dispose(); };
