@@ -2,14 +2,17 @@
 
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-export function Tabs({ label, items, onSelect }: {
+export function Tabs({ label, items, onSelect, active, keepMounted }: {
     label: string;
     items: { label: string; content: ReactNode }[];
+    active?: string;
+    keepMounted?: boolean;
     onSelect?: (label: string) => void;
 }) {
     const id = useId();
-    const [selected, setSelected] = useState(0);
-    const [focused, setFocused] = useState(0);
+    const [index, setSelected] = useState(0);
+    const selected = active ? items.findIndex(item => item.label === active) : index;
+    const [focused, setFocused] = useState<number | null>(null);
     const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
     function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -26,13 +29,13 @@ export function Tabs({ label, items, onSelect }: {
     }
 
     return <><div className="tabs" role="tablist" aria-label={label}
-        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(selected); }}>
+        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null); }}>
         {items.map((item, i) => <button type="button" role="tab" key={item.label}
             id={`${id}-tab-${i}`} aria-controls={`${id}-panel-${i}`} aria-selected={selected === i}
-            tabIndex={focused === i ? 0 : -1} onFocus={() => setFocused(i)} ref={node => { refs.current[i] = node; }}
+            tabIndex={(focused ?? selected) === i ? 0 : -1} onFocus={() => setFocused(i)} ref={node => { refs.current[i] = node; }}
             onKeyDown={event => move(event, i)}
             onClick={() => { setSelected(i); onSelect?.(item.label); }}>{item.label}</button>)}
     </div>{items.map((item, i) => <div key={item.label} role="tabpanel" className="reader"
         hidden={selected !== i} id={`${id}-panel-${i}`} aria-labelledby={`${id}-tab-${i}`}
-        tabIndex={0}>{selected === i ? item.content : null}</div>)}</>;
+        tabIndex={0}>{keepMounted || selected === i ? item.content : null}</div>)}</>;
 }

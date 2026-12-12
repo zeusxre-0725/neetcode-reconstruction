@@ -1,16 +1,19 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import Link from 'next/link';
+import { Splitter, useSplit } from './workspace-split';
 import Markdown from 'react-markdown';
-import { Code2, Play, Send, Save } from 'lucide-react';
+import { Code2, Play, Send, Save, History, Maximize2, Minimize2 } from 'lucide-react';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import type { Attempt, Problem } from '@/lib/types';
 import { draftHeaders, executionRequest } from '@/lib/workflow';
 import { Login, useSession } from './session';
 import { CodeEditor } from './code-editor';
-import { Result } from './results';
+import { Result, SampleValue } from './results';
 import { Tabs } from './tabs';
-import { Button, Card, Feedback, LoadingState, Select } from './ui';
-export function Workspace({ problem }: {
+import { Button, Difficulty, IconButton, Feedback, LoadingState, Select } from './ui';
+export function Workspace({ problem, back }: {
+    back: ReactNode;
     problem: Problem;
 }) {
     const [language, setLanguage] = useState(problem.languages[0].id);
@@ -51,21 +54,20 @@ export function Workspace({ problem }: {
                 : editorial ? <Markdown skipHtml>{editorial}</Markdown> : <LoadingState>Loading editorial…</LoadingState>}
         </> },
     ];
-    return <div className="workspace"><Card>
-        <Tabs label="Exercise resources" items={resources} onSelect={next => void selectTab(next)} />
-    </Card><Card>
-        <div className="editor-head"><h2><Code2 size={19} aria-hidden="true" /> Solution</h2>
-            <label>Language <Select value={language} onChange={e => setLanguage(e.target.value)}>
-                {problem.languages.map(l => <option key={l.id}>{l.id}</option>)}
-            </Select></label></div>
-        <Solution key={problem.revisionId + language} problem={problem} language={language} />
-    </Card></div>;
+    return <Solution key={problem.revisionId + language} problem={problem} language={language}
+        setLanguage={setLanguage} back={back}
+        reader={<Tabs label="Exercise resources" items={resources} onSelect={next => void selectTab(next)} />} />;
 }
-function Solution({ problem, language }: {
+
+function Solution({ problem, language, setLanguage, reader, back }: {
     problem: Problem;
     language: string;
+    setLanguage: (language: string) => void;
+    reader: ReactNode;
+    back: ReactNode;
 }) {
-    const { session } = useSession(), userId = session?.user?.id, csrf = session?.csrfToken ?? '';
+    const { session, error: authError, refresh } = useSession();
+    const userId = session?.user?.id, csrf = session?.csrfToken ?? '';
     const [source, setSource] = useState(problem.languages.find(l => l.id === language)!.starterSource);
     const [plain, setPlain] = useState(false), [ready, setReady] = useState(false), [etag, setTag] = useState<string | null>(null);
     const [alternative, setAlternative] = useState<{
@@ -77,11 +79,37 @@ function Solution({ problem, language }: {
     const [result, setResult] = useState<{
         id: string;
         delay: number;
+        initial?: Attempt;
     } | null>(null);
     const selectedExample = problem.examples.find(item => item.id === example);
     const dirty = useRef(false);
+    const edits = useRef(0);
     const url = '/me/drafts/' + encodeURIComponent(problem.revisionId) + '/' + encodeURIComponent(language);
     const guest = 'fieldwork:guest:' + url, pending = 'fieldwork:request:' + userId + url, previous = 'fieldwork:result:' + userId + url;
+    const width = useSplit('reader', 41, 34, 54);
+    const height = useSplit('editor', 60, 42, 68);
+    const [maximized, maximize] = useState(false);
+    const [tab, select] = useState('Samples');
+    const [view, setView] = useState('problem');
+    const focusButton = useRef<HTMLButtonElement>(null);
+    const [execution, setExecution] = useState('');
+    // Guard synchronous repeated activation before React commits disabled controls.
+    const sending = useRef(false);
+    const writing = useRef(false);
+    const [saving, setSaving] = useState(false);
+    const [requestError, setRequestError] = useState('');
+    const locked = running || execution === 'queued' || execution === 'running' || execution === 'Checking execution';
+    const unsaved = dirty.current && !!userId;
+    useEffect(() => {
+        if (!unsaved) return;
+        function warn(event: BeforeUnloadEvent) {
+            event.preventDefault();
+            event.returnValue = true;
+        }
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [unsaved]);
+
     useEffect(() => { setPlain(window.matchMedia('(max-width: 760px)').matches); }, []);
     useEffect(() => {
         if (!session)
@@ -95,8 +123,11 @@ function Solution({ problem, language }: {
             return;
         }
         const last = sessionStorage.getItem(previous);
-        if (last)
+        if (last) {
+            setExecution('Checking execution');
             setResult({ id: last, delay: 1 });
+            select('Results');
+        }
         async function load() {
             let remote: {
                 source: string;
@@ -141,14 +172,24 @@ function Solution({ problem, language }: {
         return () => { live = false; };
     }, [url, userId, guest, previous, session, retryLoad]);
     function change(v: string) {
+        edits.current++;
         setSource(v);
         dirty.current = true;
         report('');
         if (!userId)
             sessionStorage.setItem(guest, v);
     }
+    function resolveDraft(useAlternative: boolean) {
+        if (alternative && useAlternative) change(alternative.source);
+        setAlternative(null);
+        sessionStorage.removeItem(guest);
+        fail('');
+    }
     async function save() {
-        busy(true);
+        if (writing.current) return;
+        writing.current = true;
+        const version = edits.current;
+        setSaving(true);
         fail('');
         report('');
         try {
@@ -156,7 +197,10 @@ function Solution({ problem, language }: {
                 source: string;
             }>(url, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, ...draftHeaders(etag) }, body: JSON.stringify({ source }) });
             setTag(r.etag);
-            report('Draft saved.');
+            if (version === edits.current) {
+                dirty.current = false;
+                report('Draft saved.');
+            }
             sessionStorage.removeItem(guest);
         }
         catch (e) {
@@ -177,13 +221,21 @@ function Solution({ problem, language }: {
                 fail(errorMessage(e));
         }
         finally {
-            busy(false);
+            writing.current = false;
+            setSaving(false);
         }
     }
     async function run(mode: 'sample' | 'submit') {
+        if (locked || sending.current) return;
+        sending.current = true;
         busy(true);
-        report('');
-        fail('');
+        maximize(false);
+        select('Results');
+        setRequestError('');
+        setExecution('');
+        setResult(null);
+        if (window.matchMedia('(max-width: 960px), (max-height: 639px)').matches)
+            requestAnimationFrame(() => visit('results'));
         try {
             const body = JSON.stringify(executionRequest(mode, problem.revisionId, language, source, example));
             const old = JSON.parse(sessionStorage.getItem(pending) ?? 'null') as {
@@ -195,22 +247,132 @@ function Solution({ problem, language }: {
             const r = await api<Attempt>('/executions', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Idempotency-Key': key }, body });
             sessionStorage.setItem(previous, r.value.id);
             sessionStorage.removeItem(pending);
-            setResult({ id: r.value.id, delay: r.retry });
+            setExecution(r.value.verdict ?? r.value.state);
+            setResult({ id: r.value.id, delay: r.retry, initial: r.value });
         }
         catch (e) {
-            fail(errorMessage(e));
+            if (e instanceof ApiError && e.status === 429)
+                setRequestError('Too many requests. Wait before trying again.');
+            else if (e instanceof ApiError && e.status === 401)
+                setRequestError('Your session has expired. Sign in again to run code.');
+            else setRequestError(errorMessage(e));
         }
         finally {
+            sending.current = false;
             busy(false);
         }
     }
-    return <><div className="editor-options"><label className="inline"><input type="checkbox" checked={plain} onChange={e => setPlain(e.target.checked)}/> Plain-text editor</label></div>
-  <CodeEditor source={source} onChange={change} plain={plain} language={language} revision={problem.revisionId}/>
-  <div className="editor-controls">{alternative && <div className="conflict"><h3>{alternative.title}</h3><pre>{alternative.source}</pre>
-  <Button onClick={() => { change(alternative.source); setAlternative(null); sessionStorage.removeItem(guest); fail(''); }}>Use this version</Button> <Button onClick={() => { setAlternative(null); sessionStorage.removeItem(guest); fail(''); }}>Keep editor text</Button></div>}
-  <label>Sample input <Select value={example} onChange={e => setExample(e.target.value)}>{problem.examples.map((e, i) => <option key={e.id} value={e.id}>Example {i + 1}</option>)}</Select></label>
-  {selectedExample && <div className="sample-preview"><pre>{JSON.stringify(selectedExample.input, null, 2)}</pre><small>Expected output</small><pre>{JSON.stringify(selectedExample.expected)}</pre></div>}
-  {userId ? <div className="actions"><Button disabled={!ready || running || !!alternative} onClick={() => void save()}><Save size={15} aria-hidden="true" />Save draft</Button><Button disabled={running || !example} onClick={() => void run('sample')}><Play size={15} aria-hidden="true" />Run sample</Button><Button variant="primary" disabled={running} onClick={() => void run('submit')}><Send size={15} aria-hidden="true" />Submit</Button></div> : session && <Login>Sign in to save and run</Login>}
-  {notice && <Feedback tone="success">{notice}</Feedback>}{error && <Feedback tone="error">{error} {!ready && <Button onClick={() => { fail(''); reload(n => n + 1); }}>Reload draft</Button>}</Feedback>}
-  {result && <Result key={result.id} id={result.id} delay={result.delay} examples={problem.examples}/>}</div></>;
+    const toolbar = useRef<HTMLElement>(null);
+    useEffect(() => {
+        const bar = toolbar.current!;
+        const workspace = bar.parentElement!;
+        const observer = new ResizeObserver(() => {
+            workspace.style.setProperty('--toolbar-height', bar.offsetHeight + 'px');
+        });
+        observer.observe(bar);
+        return () => observer.disconnect();
+    }, []);
+
+    function visit(id: string) {
+        setView(id);
+        const panel = document.getElementById(id);
+        panel?.focus({ preventScroll: true });
+        panel?.scrollIntoView({ block: 'start' });
+    }
+    function restore() {
+        maximize(false);
+        focusButton.current?.focus();
+    }
+    const sample = selectedExample && <div className="sample-preview" key={example}>
+        <div className="sample-values">
+            <SampleValue label="Input" value={selectedExample.input} />
+            <SampleValue label="Expected output" value={selectedExample.expected} />
+        </div>
+        <small>Run sample checks this example. Only an accepted submission earns credit.</small>
+    </div>;
+    const feedback = running ? <LoadingState>Sending code…</LoadingState>
+        : requestError ? <Feedback tone="error">{requestError}</Feedback>
+        : result ? <Result key={result.id} {...result} examples={problem.examples} onUpdate={setExecution} />
+        : <p>Run a public sample or submit for grading to see feedback here.</p>;
+
+    const style = {
+        '--reader': width.value + 'fr', '--coding': (100 - width.value) + 'fr',
+        '--editor': height.value + 'fr', '--tests': (100 - height.value) + 'fr',
+    } as CSSProperties;
+    return <div className="workspace" data-maximized={maximized} style={style}
+        onKeyDown={event => {
+            if (event.key === 'Escape' && maximized && !event.defaultPrevented) restore();
+        }}>
+        <section className="panel problem-pane" id="problem" aria-label="Learning materials" tabIndex={-1}>
+            {reader}
+        </section>
+        <Splitter vertical panel="problem" label="Reader width" split={width} />
+        <section className="panel code-pane" id="code" aria-label="Code" tabIndex={-1}>
+            <div className="editor-head">
+                <h2><Code2 size={18} aria-hidden="true" /> Solution</h2>
+                <Select aria-label="Language" value={language} disabled={locked || saving || unsaved || !!alternative}
+                    onChange={event => setLanguage(event.target.value)}>
+                    {problem.languages.map(item => <option key={item.id}>{item.id}</option>)}
+                </Select>
+                <label><input type="checkbox" checked={plain} onChange={event => setPlain(event.target.checked)} /> Plain-text editor</label>
+                <IconButton ref={focusButton} label={maximized ? 'Restore workspace' : 'Maximize editor'}
+                    aria-pressed={maximized} onClick={() => maximized ? restore() : maximize(true)}>
+                    {maximized ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+                </IconButton>
+            </div>
+            <CodeEditor source={source} onChange={change} plain={plain} language={language} revision={problem.revisionId} />
+            <div className="draft-line">
+                <span role="status">{saving ? 'Saving draft…' : alternative ? 'Compare drafts' : notice ||
+                    (authError ? 'Account unavailable' : !session ? 'Checking account…' : !userId ? 'Guest draft · This tab only' :
+                        !ready ? (error ? 'Draft unavailable' : 'Loading draft…') :
+                        unsaved ? 'Unsaved changes' : etag ? 'Saved draft' : 'Starter code')}</span>
+                {userId && <Link href="/me/history"><History size={14} aria-hidden="true" /> My attempts</Link>}
+            </div>
+            {(error || alternative) && <div className="recovery">
+                {error && <Feedback tone="error">{error} {!ready && <Button onClick={() => {
+                    fail(''); reload(n => n + 1);
+                }}>Reload draft</Button>}</Feedback>}
+                {alternative && <div className="conflict">
+                    <h3>{alternative.title}</h3><pre>{alternative.source}</pre>
+                    <Button onClick={() => resolveDraft(true)}>Use this version</Button>{' '}
+                    <Button onClick={() => resolveDraft(false)}>Keep editor text</Button>
+                </div>}
+            </div>}
+        </section>
+        <header ref={toolbar} className="workspace-bar">
+            <div className="exercise-title">{back}<h1>{problem.title}</h1><Difficulty level={problem.difficulty} /></div>
+            <div className="workspace-actions">
+                {userId ? <>
+                    <Button disabled={!ready || saving || !!alternative} onClick={() => void save()}>
+                        <Save size={15} aria-hidden="true" />Save draft
+                    </Button>
+                    <Button className="run" disabled={locked || !example} onClick={() => void run('sample')}>
+                        <Play size={15} aria-hidden="true" />Run sample
+                    </Button>
+                    <Button variant="primary" disabled={locked} onClick={() => void run('submit')}>
+                        <Send size={15} aria-hidden="true" />Submit
+                    </Button>
+                </> : session ? <Login>Sign in to save and run</Login> :
+                    authError && <Button onClick={() => void refresh()}>Retry sign-in</Button>}
+            </div>
+            {!maximized && <nav aria-label="Workspace views">
+                {['problem', 'code', 'results'].map(id => <button key={id} aria-controls={id}
+                    aria-current={view === id ? 'location' : undefined} onClick={() => visit(id)}>{id[0].toUpperCase() + id.slice(1)}</button>)}
+            </nav>}
+        </header>
+        <Splitter panel="code" label="Editor height" split={height} />
+        <section className="panel tests-pane" id="results" aria-label="Tests and feedback" tabIndex={-1}>
+            <Tabs label="Test console" active={tab} onSelect={select} keepMounted items={[
+                { label: 'Samples', content: sample || <p>No public samples available.</p> },
+                { label: 'Results', content: feedback },
+            ]} />
+            {problem.examples.length > 0 && <Select className="sample-select" aria-label="Sample input" value={example}
+                onChange={event => { setExample(event.target.value); select('Samples'); }}>
+                {problem.examples.map((item, index) => <option key={item.id} value={item.id}>Example {index + 1}</option>)}
+            </Select>}
+            {tab === 'Samples' && execution && <small className="execution-state" role="status">
+                {execution.replaceAll('_', ' ')}
+            </small>}
+        </section>
+    </div>;
 }
