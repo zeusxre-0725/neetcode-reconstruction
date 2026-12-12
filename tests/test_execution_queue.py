@@ -9,7 +9,7 @@ def test_fenced_queue_and_privileges(db):
     DO $test$
     DECLARE
         owner_id uuid; rev uuid; sample_id uuid; req uuid := gen_random_uuid();
-        worker uuid := gen_random_uuid(); runtime text := 'test@sha256:' || repeat('a',64);
+        worker_id uuid := gen_random_uuid(); runtime text := 'test@sha256:' || repeat('a',64);
         result record; claimed record; next_claim record; old_token uuid; new_job uuid;
     BEGIN
         INSERT INTO learner.account(display_name) VALUES('Queue owner') RETURNING id INTO owner_id;
@@ -17,7 +17,12 @@ def test_fenced_queue_and_privileges(db):
         SELECT revision_id,id INTO rev,sample_id FROM catalog_read.examples LIMIT 1;
         SELECT * INTO result FROM learner.enqueue(rev,'python','sample','print(0)',ARRAY[sample_id],req,'a');
         IF result.failure<>'judge_unavailable' THEN RAISE EXCEPTION 'offline admission'; END IF;
-        PERFORM judge.heartbeat(worker,runtime);
+        PERFORM judge.heartbeat(worker_id,runtime);
+        UPDATE judge.capacity SET seen_at=clock_timestamp()-interval '21 seconds' WHERE judge.capacity.worker=worker_id;
+        SELECT * INTO result FROM learner.enqueue(rev,'python','submit','print(0)',ARRAY[]::uuid[],req,'a');
+        IF result.failure IS DISTINCT FROM 'judge_unavailable' OR EXISTS (SELECT FROM learner.execution)
+            OR EXISTS (SELECT FROM learner.execution_payload) THEN RAISE EXCEPTION 'stale worker admitted work'; END IF;
+        PERFORM judge.heartbeat(worker_id,runtime);
         SELECT * INTO result FROM learner.enqueue(rev,'python','submit','print(0)',ARRAY[]::uuid[],req,'a');
         IF result.job IS NULL THEN RAISE EXCEPTION 'queue rejected'; END IF;
         new_job:=result.job;
