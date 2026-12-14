@@ -41,7 +41,7 @@ export function Login({ children = 'Sign in' }: {
 }) {
     return <a className="button primary" href="/api/v1/auth/login" onClick={event => {
         // The backend currently accepts return paths for the practice routes only.
-        if (location.pathname === '/dashboard' || location.pathname === '/explore') {
+        if (location.pathname === '/dashboard' || location.pathname === '/explore' || location.pathname === '/learn' || location.pathname.startsWith('/learn/')) {
             event.currentTarget.href = '/api/v1/auth/login';
             return;
         }

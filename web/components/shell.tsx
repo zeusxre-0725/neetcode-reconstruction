@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { ChevronRight, Compass, History, LayoutDashboard, Layers2, LibraryBig, LogOut, Menu, PanelsTopLeft, Route, UserRound, X } from 'lucide-react';
+import { BookOpen, ChevronRight, Compass, History, LayoutDashboard, Layers2, LibraryBig, LogOut, Menu, PanelsTopLeft, Route, UserRound, X } from 'lucide-react';
 import { Button, IconButton } from './ui';
 import { Login, useSession } from './session';
 import { ThemeControl } from './theme';
@@ -55,6 +55,7 @@ export function Shell({ children, initialTheme }: { children: ReactNode; initial
     const track = path.match(/^\/tracks\/([^/]+)/)?.[1];
     const links = [
         { href: '/dashboard', title: 'Dashboard', icon: LayoutDashboard, active: path === '/dashboard' },
+        { href: '/learn', title: 'Learn', icon: BookOpen, active: path === '/learn' || path.startsWith('/learn/') },
         { href: '/explore', title: 'Explore', icon: Compass, active: path === '/explore' },
         { href: '/', title: 'Practice library', icon: LibraryBig, active: path === '/' || (!!track && !path.endsWith('/map')) },
         { href: track ? '/tracks/' + track + '/map' : '/roadmaps', title: 'Roadmaps', icon: Route, active: path.endsWith('/map') || path === '/roadmaps' },

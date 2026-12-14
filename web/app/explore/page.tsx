@@ -1,3 +1,4 @@
+import { foundations } from '@/lib/learn/foundations';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Layers3, Search } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Feedback, Input, PageHeader, SectionHeader, Select } from '@/components/ui';
@@ -13,7 +14,7 @@ function Filters({ context }: { context: ExploreContext }) {
         <label>Search
             <span className="search"><Search size={16} aria-hidden="true" />
                 <Input type="search" name="search" maxLength={200} defaultValue={context.search}
-                    placeholder="Domain, track or topic" />
+                    placeholder="Domain, lesson, track or topic" />
             </span>
         </label>
         <label>Availability
@@ -58,19 +59,21 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
     const other = tracks.filter(track =>
         !domains.some(domain => domain.trackSlugs?.includes(track.slug)) && matchesTrack(track));
     const results = domains.flatMap(domain => {
-        const planned = !domain.trackSlugs;
+        const planned = !domain.trackSlugs && !domain.learn;
         const domainMatch = matches(domain.title) || matches(domain.description);
+        const learn = domain.learn && !plannedOnly && (domainMatch || matches(foundations.subtitle) ||
+            foundations.lessons.some(lesson => matches(lesson.title)));
         const paths = tracks.filter(track => domain.trackSlugs?.includes(track.slug) && (domainMatch || matchesTrack(track)));
         const showPlanned = planned && context.availability !== 'available';
         // A track absent from one page may still be published elsewhere.
         const showUnavailable = !planned && !paged && !context.availability;
-        if (!paths.length && !(domainMatch && (showPlanned || showUnavailable))) return [];
-        return [{ ...domain, paths, planned }];
+        if (!learn && !paths.length && !(domainMatch && (showPlanned || showUnavailable))) return [];
+        return [{ ...domain, learn, paths, planned }];
     });
 
     return <section className={styles.page}>
         <PageHeader title="Explore computer science">
-            <p>Find a domain that interests you. Open an available roadmap to see topics and exercises.</p>
+            <p>Choose a domain to explore interactive lessons or open a roadmap for topics and exercises.</p>
         </PageHeader>
         <Filters context={context} />
         {!page && <Feedback tone="error">
@@ -84,18 +87,22 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
         {results.length > 0 && <>
             <SectionHeader title="Domains" meta={`${results.length} ${results.length === 1 ? 'domain' : 'domains'}`} />
             <div className={styles.grid}>
-                {results.map(({ title, description, icon: Icon, paths, planned }) =>
-                    <Card key={title} className={paths.length ? styles.available : styles.domain}>
+                {results.map(({ title, description, icon: Icon, learn, paths, planned }) =>
+                    <Card key={title} className={learn || paths.length ? styles.available : styles.domain}>
                         <div className={styles.copy}>
                             <div className={styles.status}>
                                 <Icon size={23} aria-hidden="true" />
-                                {paths.length ? <Badge tone="success"><CheckCircle2 size={13} aria-hidden="true" /> Available</Badge>
+                                {learn || paths.length ? <Badge tone="success"><CheckCircle2 size={13} aria-hidden="true" /> Available</Badge>
                                     : planned ? <Badge>Planned</Badge>
                                     : <Badge tone="warning">{page ? 'Unavailable' : 'Availability unknown'}</Badge>}
                             </div>
                             <h3>{title}</h3>
                             <p>{description}</p>
                         </div>
+                        {learn && <div className={styles.roadmap}>
+                            <Link className="action-link" href="/learn">Explore lessons <ArrowRight size={16} aria-hidden="true" /></Link>
+                            <span className="meta">{foundations.lessons.length} interactive lessons</span>
+                        </div>}
                         {paths.map(track => <Roadmap key={track.slug} track={track} context={context} />)}
                     </Card>)}
             </div>

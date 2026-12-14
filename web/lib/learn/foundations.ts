@@ -1,0 +1,127 @@
+import { validateCourse } from './content.ts';
+
+export const foundations = validateCourse({
+    id: 'programming-foundations', version: 1,
+    title: 'Programming Foundations',
+    subtitle: 'From Program State to Algorithms',
+    description: 'Trace a changing value, build a loop, then decide how to search a collection as it grows.',
+    lessons: [
+        {
+            id: 'state', slug: 'variables', title: 'Variables and program state', minutes: 6,
+            motivation: 'A support team needs both the opening ticket count and the live backlog. How can one change without losing the other?',
+            objectives: ['Trace an assignment in order', 'Keep a snapshot of an earlier number'],
+            blocks: [
+                { type: 'concept', text: 'A program’s state includes the values its names refer to. For an assignment, evaluate the right side using the current state, then bind the name on the left to that result.' },
+                { type: 'predict', question: { format: 'number', prompt: 'Start with 6 tickets. Copy that number to at_open, then add 3 to tickets. What is at_open now?', answer: 6,
+                    hint: 'Which name appears on the left of the last assignment?', reason: 'Only tickets gets the new number 9. The earlier assignment bound at_open to 6.' } },
+                { type: 'lab', title: 'Track a support queue', activity: { kind: 'assignment', start: 6 },
+                    experiment: 'Try starting at zero. Step through the arrivals and closures. Which name holds its value?' },
+                { type: 'apply', task: 'A battery starts at 80%. Write three assignments to record the start, copy it to a live level and consume 15 percentage points.',
+                    check: 'Use start = 80, level = start, then level = level - 15. The final pair is 80 and 65.' },
+            ],
+        },
+        {
+            id: 'branch', slug: 'conditions', title: 'Conditions and decisions', prerequisite: 'state', minutes: 6, practice: 'quiet',
+            motivation: 'A river monitor labels each minute quiet or loud. A reading exactly at the cutoff should count as quiet.',
+            objectives: ['Evaluate a comparison', 'Test both sides of a boundary'],
+            blocks: [
+                { type: 'concept', text: 'An if statement chooses a path using a true or false result. The operator <= includes equality. The operator < excludes it. An else branch handles the remaining inputs.' },
+                { type: 'predict', question: { format: 'choice', prompt: 'If reading <= 4 means quiet, which branch takes a reading of 4?', options: ['Quiet', 'Loud'], answer: 'Quiet',
+                    hint: 'Check the equals sign in <=.', reason: '4 is equal to 4, so the comparison succeeds and the quiet branch runs.' } },
+                { type: 'lab', title: 'Classify one reading', activity: { kind: 'condition', reading: 4 },
+                    experiment: 'Compare 3, 4 and 5. Which one would change branches if the operator became <?' },
+                { type: 'apply', task: 'A storage service accepts files strictly smaller than 10 MB. Write a comparison and select three sizes to test it.',
+                    check: 'Use size < 10. At 9 MB it accepts the file. At 10 and 11 MB it rejects it.' },
+            ],
+        },
+        {
+            id: 'iteration', slug: 'loops', title: 'Loops and iteration', prerequisite: 'branch', minutes: 8,
+            motivation: 'A theatre adds one seat per row, starting with a single seat. Count the seats without writing a separate addition for every row.',
+            objectives: ['Trace a counter and running total', 'Explain the final failed check'],
+            blocks: [
+                { type: 'concept', text: 'Start i at 1. While i <= rows, add i to total and advance i by one. The test happens before each addition. Using < here would skip the final row for any positive row count.' },
+                { type: 'predict', question: { format: 'number', prompt: 'After adding rows 1 through 4, what value of i first fails i <= 4?', answer: 5,
+                    hint: 'The counter still advances after row 4.', reason: '4 passes the inclusive test. The counter reaches 5 before the test fails.' } },
+                { type: 'lab', title: 'Build rows of seats', activity: { kind: 'loop', limit: 4 },
+                    experiment: 'Set rows to 0 and then 1. Count the additions separately from the condition checks.' },
+                { type: 'apply', task: 'Write a countdown for three pending uploads. What keeps it from running forever?',
+                    check: 'While pending > 0, process one upload and subtract one. The counter visits 3, 2 and 1, then stops at 0.' },
+            ],
+        },
+        {
+            id: 'offset', slug: 'arrays', title: 'Arrays and indexing', prerequisite: 'iteration', minutes: 7,
+            motivation: 'A station stores hourly temperatures from midnight. Find the 03:00 reading without scanning earlier hours.',
+            objectives: ['Convert a position to a zero-based index', 'Identify the last valid offset'],
+            blocks: [
+                { type: 'concept', text: 'An index is an offset from the start. For n elements the nonnegative indices run from 0 through n − 1. This model uses only nonnegative indices. Python lists also support negative indexing from the end.' },
+                { type: 'predict', question: { format: 'number', prompt: 'For [12, 10, 8, 7, 9], what value is at index 3?', answer: 7,
+                    hint: 'The first reading is at index 0.', reason: 'Move three offsets from 12. The fourth item is 7.' } },
+                { type: 'lab', title: 'Read a single cell', activity: { kind: 'index', values: [12, 10, 8, 7, 9], index: 3 },
+                    experiment: 'Select a cell, then try index 5 with the original five values. Turn on byte offsets to see how a fixed-width array locates each cell.' },
+                { type: 'apply', task: 'A 24-hour log starts at midnight. Which two indices hold the last two readings?',
+                    check: 'Indices 22 and 23 hold readings 23 and 24. Index 24 would require a 25th reading.' },
+            ],
+        },
+        {
+            id: 'sum', slug: 'traversal', title: 'Array traversal and accumulated state', prerequisite: 'offset', minutes: 8, practice: 'quiet',
+            motivation: 'A warehouse records deliveries as positive changes and shipments as negative changes. Find the net change over a shift.',
+            objectives: ['Visit each entry once', 'Describe what a partial sum represents'],
+            blocks: [
+                { type: 'concept', text: 'Start with total = 0. After processing k entries, total equals the sum of the first k changes. Adding the next entry keeps that statement true. This is a loop invariant.' },
+                { type: 'predict', question: { format: 'number', prompt: 'For [8, −3, 2, −4], what is total after the first three changes?', answer: 7,
+                    hint: 'Stop after index 2. The final shipment has not happened yet.', reason: '8 − 3 + 2 gives 7. Including the last change would give 3.' } },
+                { type: 'lab', title: 'Follow the inventory total', activity: { kind: 'traversal', values: [8, -3, 2, -4] },
+                    experiment: 'Reverse the changes. Compare the intermediate totals and the final sum. Clear the input to model an empty shift.' },
+                { type: 'apply', task: 'Adapt the loop to count quiet minutes in [2, 7, 4, 3] using a cutoff of 4. How would counting a consecutive run differ?',
+                    check: 'Increment the count for readings at or below 4. There are three quiet minutes. A consecutive counter resets at 7, so the longest run has length two.' },
+            ],
+        },
+        {
+            id: 'scan', slug: 'linear-search', title: 'Linear search', prerequisite: 'sum', minutes: 8,
+            motivation: 'A delivery scanner records parcel IDs in arrival order. Find the earliest scan of a parcel even when its ID repeats.',
+            objectives: ['Find the first match', 'Count comparisons for a miss'],
+            blocks: [
+                { type: 'concept', text: 'Compare the target with each element from left to right. Return immediately on equality. Every earlier index has already failed, so the first hit is the earliest match. A miss costs n comparisons.' },
+                { type: 'predict', question: { format: 'number', prompt: 'Search [8, 3, 7, 3] for 3. Which index is returned?', answer: 1,
+                    hint: 'Return the index of the first match, starting at zero.', reason: 'Index 0 fails. Index 1 matches and stops the search before index 3.' } },
+                { type: 'lab', title: 'Find the first scan', activity: { kind: 'linear', values: [8, 3, 7, 3], target: 3 },
+                    experiment: 'Search for 8, then 5. Try an empty list. Compare the work done for an immediate hit and a miss.' },
+                { type: 'apply', task: 'Write pseudocode to find the first negative balance in [4, 0, −2, −5]. Choose a result for the all-positive case.',
+                    check: 'Visit indices in order. Return i when balance[i] < 0. Here that gives 2. Return a distinct missing value such as None after the loop.' },
+            ],
+        },
+        {
+            id: 'bisect', slug: 'binary-search', title: 'Binary search', prerequisite: 'scan', minutes: 10,
+            motivation: 'An archive keeps record IDs in sorted order. Use one comparison to rule out a whole group of records.',
+            objectives: ['Maintain inclusive search bounds', 'Explain why each discarded region is safe'],
+            blocks: [
+                { type: 'concept', text: 'Compare the target with the middle value, rounding the index down. If that value is smaller, discard it and everything to its left. If larger, discard it and everything to its right. Stop on equality or when left exceeds right.' },
+                { type: 'predict', question: { format: 'number', prompt: 'Search [2, 5, 8, 12, 16, 23, 38] for 23. After comparing with 12 at index 3, what is the new left bound?', answer: 4,
+                    hint: 'Keep only positions strictly after the midpoint.', reason: '12 is too small. Sorted order rules out indices 0 through 3, so the next interval starts at 4.' } },
+                { type: 'lab', title: 'Narrow the search interval', activity: { kind: 'binary', values: [2, 5, 8, 12, 16, 23, 38], target: 23 },
+                    experiment: 'Try 17 and watch the bounds cross. Then try repeated IDs. This version returns the first matching midpoint it encounters, which can be any matching index.' },
+                { type: 'apply', task: 'To find the earliest matching ID among duplicates, what should happen when the midpoint matches?',
+                    check: 'Save that index as a candidate and continue to its left with right = mid − 1. Return the saved candidate when the interval empties.' },
+            ],
+        },
+        {
+            id: 'cost', slug: 'time-complexity', title: 'Understanding time complexity', prerequisite: 'bisect', minutes: 10,
+            motivation: 'A search feature works on 64 records. How might its work change when the archive doubles?',
+            objectives: ['Compare five growth models', 'Distinguish operation counts from elapsed time'],
+            blocks: [
+                { type: 'concept', text: 'Choose a unit of work, such as a comparison, and describe how its count grows with input size n. A full scan is linear. Repeated halving gives logarithmic worst-case growth for binary search on sorted, random-access data.' },
+                { type: 'predict', question: { format: 'choice', prompt: 'When n doubles, what happens to the quadratic model n²?', options: ['It doubles', 'It quadruples', 'It gains one unit'], answer: 'It quadruples',
+                    hint: 'Substitute 2n for both factors of n × n.', reason: '(2n) × (2n) = 4n². A linear model doubles, while log₂ n increases by one.' } },
+                { type: 'lab', title: 'Compare growth rates', activity: { kind: 'growth', size: 32 },
+                    experiment: 'Compare n = 32 and 64. Look at n log₂ n, a model for comparison sorting such as merge sort. It grows by more than twice but less than four times here.' },
+                { type: 'apply', task: 'You need one lookup in an unsorted log. Would you sort first? How would thousands of lookups change the decision?',
+                    check: 'One scan costs at most n comparisons. Sorting first adds preprocessing work. Many queries can share that cost and then use binary search if the ordering is maintained.' },
+            ],
+        },
+    ],
+});
+
+export const outline = {
+    id: foundations.id, version: foundations.version,
+    lessons: foundations.lessons.map(({ id, slug, title }) => ({ id, slug, title })),
+};

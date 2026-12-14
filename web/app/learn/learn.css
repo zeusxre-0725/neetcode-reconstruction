@@ -1,0 +1,172 @@
+main > .learn {
+    max-width: 78rem;
+    overflow-wrap: anywhere;
+    padding-top: var(--space-8);
+}
+.learn h2 { font-size: var(--text-md); }
+.learn .eyebrow { color: var(--accent); }
+.learn .back { margin-bottom: var(--space-4); }
+.module-intro {
+    padding: clamp(1.25rem, 3vw, 2.25rem);
+    background: linear-gradient(105deg, var(--surface), var(--accent-soft));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: var(--space-8);
+}
+.module-intro p, .lesson-body header p { margin-top: var(--space-3); max-width: 68ch; }
+.module-intro .meta { display: flex; gap: .5rem; align-items: center; margin-top: 1.25rem; }
+.lesson-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    gap: clamp(1.25rem, 3vw, 2.5rem);
+    align-items: start;
+}
+.study-side { padding: 1.25rem; font-size: var(--text-sm); }
+.study-side ul { padding-inline-start: 1.1rem; margin-bottom: .75rem; }
+.study-side li + li { margin-top: .5rem; }
+.study-side p { color: var(--text-muted); }
+.local-progress { display: grid; gap: .85rem; margin-top: 1rem; }
+.local-progress p { margin-bottom: .5rem; }
+.local-progress small { font-size: .8125rem; }
+.local-progress .progress-meter { display: grid; gap: .45rem; }
+.local-progress progress { width: 100%; height: .9rem; }
+.lesson-list {
+    list-style: none;
+    margin: .875rem 0 0;
+    padding: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+.lesson-list a {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: 1rem;
+    padding: .95rem 1.25rem;
+    text-decoration: none;
+    color: var(--text);
+}
+.lesson-list a:hover { background: var(--hover); }
+.lesson-list li + li { border-top: 1px solid var(--border); }
+.lesson-list svg { color: var(--accent); }
+.lesson-node {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    color: var(--accent);
+    background: var(--accent-soft);
+    font: 600 .875rem var(--font-mono);
+}
+.lesson-node[data-done="true"] { background: var(--success-soft); }
+.lesson-node[data-done="true"] svg { color: var(--success); }
+.lesson-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.15rem; line-height: 1.65; }
+.lesson-body > p { color: var(--text-muted); }
+.prediction {
+    border-inline-start: 3px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 1rem 1.25rem;
+    border-radius: var(--radius-sm);
+}
+.prediction fieldset { padding: 0; margin: 0; border: none; min-width: 0; }
+.prediction legend { color: var(--accent); font-weight: 650; padding: 0; margin-bottom: .35rem; }
+.answer-row, .transport, .lab-inputs, .growth-input, .lesson-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+    align-items: center;
+}
+.answer-row { margin-top: .75rem; }
+.answer-row .input { width: 10rem; }
+.answer-row label { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .5rem .4rem 0; }
+.answer-row input[type=radio] { width: 1rem; height: 1rem; accent-color: var(--accent); }
+.prediction .feedback { margin: .75rem 0 0; }
+.lab { overflow: hidden; box-shadow: var(--shadow); font-size: var(--text-sm); }
+.lab h2 { display: flex; align-items: center; gap: .6rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }
+.lab h2 svg { color: var(--accent); flex: none; }
+.lab-inputs, .growth-input { padding: 1rem 1.25rem; align-items: end; }
+.lab-inputs label, .growth-input label { display: grid; gap: .3rem; font-weight: 600; min-width: 0; }
+.lab-inputs label:first-child { flex: 1 1 13rem; }
+.lab-inputs label + label { flex: 0 1 6rem; }
+.lab-inputs .input { width: 100%; font-family: var(--font-mono); }
+.lab .feedback { margin: 1rem; }
+.trace {
+    display: grid;
+    gap: .85rem;
+    margin: 0 1.25rem;
+    padding: 1rem;
+    border-radius: var(--radius);
+    background: var(--surface-muted);
+}
+.registers { margin: 0; display: flex; flex-wrap: wrap; gap: .65rem; }
+.registers div { flex: 1 1 5.5rem; border-left: 2px solid var(--border-strong); padding-left: .6rem; }
+.registers dt, .registers dd, .instruction code, .cells { font-family: var(--font-mono); }
+.registers dt, .cells span, .cells small { font-size: .75rem; color: var(--text-muted); }
+.registers dd { margin: 0; font-size: 1.05rem; font-weight: 600; }
+.registers [data-changed="true"] { border-color: var(--accent); color: var(--accent); }
+.registers small { font-weight: 400; }
+.instruction { border-top: 1px solid var(--border); padding-top: .75rem; }
+.instruction code { color: var(--accent); font-weight: 650; }
+.instruction p { margin-top: .25rem; }
+.cells {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.5rem), 1fr));
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    gap: .35rem;
+}
+.cells li { position: relative; border: 1px solid var(--border); border-radius: .4rem; background: var(--surface); }
+.cells li, .cells button { display: grid; justify-items: center; align-content: start; text-align: center; }
+.cells button { width: 100%; color: inherit; background: transparent; border: none; cursor: pointer; }
+.cells li:has(button:hover) { border-color: var(--accent); }
+.cells small { padding-top: .3rem; }
+.cells span { min-height: 1.5rem; }
+.cells strong { font-size: 1.125rem; }
+.cells [data-out=true] strong { color: var(--text-muted); text-decoration: line-through; }
+.cells [data-active=true], .fork [data-chosen=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.cells [data-found=true] { border-color: var(--success); background: var(--success-soft); color: var(--success); }
+.fork { display: flex; gap: .6rem; }
+.fork div { flex: 1; padding: .7rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.transport { padding: 1rem 1.25rem; gap: .45rem; }
+.transport .button { padding-inline: .65rem; }
+.transport small { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.experiment { padding: .85rem 1.25rem; border-top: 1px solid var(--border); }
+.experiment strong { color: var(--accent); margin-right: .4rem; }
+.growth-input label { flex: 1; }
+.growth-input input { width: 100%; accent-color: var(--accent); }
+.growth { margin: 0 1rem; }
+.growth svg { width: 100%; font: 11px var(--font-mono); fill: currentColor; }
+.growth figcaption, .lab > small { display: block; color: var(--text-muted); font-size: .8125rem; }
+.lab > small { margin: .5rem 1rem 1rem; }
+.growth-table { border-collapse: collapse; margin: .75rem 1rem; width: calc(100% - 2rem); text-align: left; font-variant-numeric: tabular-nums; }
+.growth-table :is(td, th) { padding: .25rem 0; border-bottom: 1px solid var(--border); }
+.growth-table td:last-child, .growth-table th:last-child { text-align: right; }
+.growth-table span { display: inline-block; width: .7rem; height: .7rem; margin-right: .35rem; border-radius: 50%; }
+.apply-task p { margin-block: .5rem; }
+.apply-task summary { color: var(--accent); cursor: pointer; font-weight: 600; }
+.lesson-nav { margin-top: 1.75rem; border-top: 1px solid var(--border); padding-top: 1.25rem; }
+.lesson-nav a { display: inline-flex; gap: .5rem; align-items: center; font-weight: 600; text-decoration: none; }
+.lesson-nav a:last-child { margin-left: auto; }
+@media (max-width: 72rem) {
+    .lesson-grid { grid-template-columns: minmax(0, 1fr); }
+    .study-side { grid-row: 1; }
+    .lesson-grid:has(.lesson-body) .study-side { grid-row: auto; }
+}
+@media (max-width: 36rem) {
+    main > .learn { padding-top: 1.25rem; }
+    .lesson-list a { padding: .8rem; gap: .65rem; grid-template-columns: auto 1fr auto; }
+    .lesson-list a > svg { display: none; }
+    .lesson-list small { font-size: .75rem; }
+    .prediction, .lab h2, .lab-inputs, .transport, .experiment { padding: .85rem; }
+    .trace { padding: .65rem; margin: 0 .75rem; }
+    .growth-table { font-size: .75rem; }
+    .answer-row .input { flex: 1 1 8rem; }
+    .cells { grid-template-columns: repeat(auto-fit, minmax(2.9rem, 1fr)); }
+    .transport .button { padding: .4rem .55rem; }
+    .transport .select { padding: .3rem; }
+    .lab-inputs label:first-child { flex-basis: 9rem; }
+    .lab-inputs label + label { flex-basis: 4.5rem; }
+}
