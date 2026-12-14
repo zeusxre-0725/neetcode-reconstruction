@@ -1,0 +1,127 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { ArrowRight, BookOpen, Check, RotateCcw } from 'lucide-react';
+import { useSession } from '../session';
+import { Button, ProgressMeter } from '../ui';
+import { readProgress, resume, type Outline, type Progress } from '@/lib/learn/progress';
+
+async function storageKey(course: Outline, owner: string) {
+    const prefix = 'fieldwork:learn:' + course.id + ':';
+    if (!owner) return prefix + 'guest';
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(prefix + owner));
+    return prefix + Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');
+}
+
+function useProgress(course: Outline, lesson?: string) {
+    const { session, error } = useSession();
+    const owner = !session || error ? null : session.user === null ? '' : session.user.id || null;
+    const [snapshot, setSnapshot] = useState<{ owner: string; key: string; data: Progress }>();
+    const [failed, fail] = useState(false);
+    useEffect(() => {
+        if (owner === null) return;
+        const identity = owner;
+        let live = true;
+        let key: string;
+        function refresh() {
+            try {
+                const data = readProgress(localStorage.getItem(key), course);
+                setSnapshot({ owner: identity, key, data });
+            } catch { fail(true); }
+        }
+        function sync(event: StorageEvent) {
+            if (!event.key || event.key === key) refresh();
+        }
+        void storageKey(course, owner).then(value => {
+            if (!live) return;
+            key = value;
+            fail(false);
+            if (lesson) {
+                const data = readProgress(localStorage.getItem(key), course);
+                localStorage.setItem(key, JSON.stringify({ ...data, last: lesson }));
+            }
+            refresh();
+            window.addEventListener('storage', sync);
+        }).catch(() => { if (live) fail(true); });
+        return () => { live = false; window.removeEventListener('storage', sync); };
+    }, [course, owner, lesson]);
+
+    const current = snapshot?.owner === owner ? snapshot : undefined;
+    function update(action: 'reset' | 'mark' | 'unmark') {
+        if (!current) return;
+        try {
+            const { key } = current;
+            if (action === 'reset') localStorage.removeItem(key);
+            const data = readProgress(localStorage.getItem(key), course);
+            if (action !== 'reset' && lesson) {
+                data.completed = data.completed.filter(id => id !== lesson);
+                if (action === 'mark') data.completed.push(lesson);
+                data.last = lesson;
+                localStorage.setItem(key, JSON.stringify(data));
+            }
+            setSnapshot({ ...current, data });
+        } catch { fail(true); }
+    }
+    return { data: current?.data, update, unavailable: failed || Boolean(error) };
+}
+
+export function LearningLink({ course, title }: { course: Outline; title: string }) {
+    const { data, unavailable } = useProgress(course);
+    const next = !unavailable && data ? resume(course, data) : undefined;
+    return <div className="learning-link">
+        <BookOpen aria-hidden="true" size={22} />
+        <div><strong>{title}</strong>
+            <small>{next ? next.title : course.lessons.length + ' interactive lessons'}
+                {data && !unavailable && ' · ' + data.completed.length + ' completed in this browser'}</small></div>
+        <Link className="action-link" href={next ? '/learn/' + next.slug : '/learn'}>
+            {next ? 'Continue learning' : 'View module'} <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+    </div>;
+}
+
+export function LocalProgress({ course, lesson }: { course: Outline; lesson?: string }) {
+    const { data, update, unavailable } = useProgress(course, lesson);
+    const [confirming, confirm] = useState(false);
+    if (unavailable) return <p role="status">Local progress is unavailable. You can still use the lessons.</p>;
+    if (!data) return <p role="status">Checking local progress…</p>;
+    const done = lesson && data.completed.includes(lesson);
+    const next = resume(course, data);
+    return <div className="local-progress">
+        <ProgressMeter label="lessons completed" value={data.completed.length} total={course.lessons.length} />
+        <small>Saved in this browser only. Lesson marks are separate from graded practice.</small>
+        {lesson ? <Button variant={done ? 'secondary' : 'primary'} aria-pressed={!!done}
+            onClick={() => update(done ? 'unmark' : 'mark')}>
+            <Check size={16} aria-hidden="true" />{done ? 'Completed · Undo' : 'Mark lesson complete'}</Button>
+            : <>
+                <Link className="button primary" href={'/learn/' + (next ?? course.lessons[0]).slug}>
+                    {next ? 'Continue learning' : data.completed.length ? 'Review lessons' : 'Start learning'} <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+                {confirming ? <div>
+                    <p>Clear all lesson marks and your place in this module?</p>
+                    <Button onClick={() => { update('reset'); confirm(false); }}>Clear progress</Button>{' '}
+                    <Button onClick={() => confirm(false)}>Cancel</Button>
+                </div> : <Button disabled={!data.last && !data.completed.length} onClick={() => confirm(true)}>
+                    <RotateCcw size={14} aria-hidden="true" /> Reset local progress</Button>}
+            </>}
+    </div>;
+}
+
+export function LessonList({ course, minutes }: { course: Outline; minutes: number[] }) {
+    const { data, unavailable } = useProgress(course);
+    return <ol className="lesson-list">
+        {course.lessons.map((lesson, i) => {
+            const done = !unavailable && data?.completed.includes(lesson.id);
+            return <li key={lesson.id}>
+                <Link href={'/learn/' + lesson.slug}>
+                    <span className="lesson-node" data-done={done}>
+                        {done ? <Check size={18} aria-label="Completed" /> : i + 1}
+                    </span>
+                    <strong>{lesson.title}</strong>
+                    <small>{minutes[i]} min</small>
+                    <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+            </li>;
+        })}
+    </ol>;
+}

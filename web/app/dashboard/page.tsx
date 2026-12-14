@@ -1,3 +1,5 @@
+import { LearningLink } from '@/components/learn/progress';
+import { foundations, outline } from '@/lib/learn/foundations';
 import Link from 'next/link';
 import { Compass } from 'lucide-react';
 import { Dashboard } from '@/components/dashboard';
@@ -19,6 +21,7 @@ export default async function DashboardPage() {
         <PageHeader title="Learning dashboard" action={
             <Link className="button" href="/explore"><Compass size={16} aria-hidden="true" /> Explore domains</Link>
         } />
+        <LearningLink course={outline} title={foundations.title} />
         <Dashboard tracks={tracks} featured={featured} exercises={exercises} />
     </section>;
 }

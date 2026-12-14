@@ -7,13 +7,14 @@ type Domain = {
     title: string;
     description: string;
     icon: LucideIcon;
+    learn?: boolean;
     trackSlugs?: readonly string[];
 };
 
 // An editorial index. The API supplies track and topic titles, exercise counts and publication state.
 export const domains: readonly Domain[] = [
     {
-        title: 'Programming foundations', icon: Braces, trackSlugs: ['sensor-basics'],
+        title: 'Programming foundations', icon: Braces, learn: true, trackSlugs: ['sensor-basics'],
         description: 'Turn a problem into a program using conditions, loops and small functions. Trace the values as your code runs.',
     },
     {

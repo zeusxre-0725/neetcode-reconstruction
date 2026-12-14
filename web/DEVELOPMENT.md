@@ -65,12 +65,13 @@ npm run test:browser -- --screenshots /tmp/fieldwork-screenshots
 python3 tests/browser/design_system.py
 python3 tests/browser/learning.py --screenshots /tmp/fieldwork-learning
 python3 tests/browser/workspace.py --screenshots /tmp/fieldwork-workspace
+python3 tests/browser/curriculum.py --screenshots /tmp/fieldwork-curriculum
 cmp public/monaco/purify.es.mjs node_modules/dompurify/dist/purify.es.mjs
 ```
 
 The artifact command runs the production build with harmless secret canaries and scans the emitted server, static and public files and deployment traces. `npm run build` and `npm run test:artifacts` run those stages separately. Type checking uses route types produced by Next. The artifact check detects the named canaries, known fixture markers, private-key material patterns and traced private paths. Review new data sources and environment variables when changing the boundary.
 
-Run the four browser suites sequentially. Each starts its own Next and fixture processes and closes them afterward. See [Learning pages and API boundaries](LEARNING.md) for dashboard, discovery and progress behavior. Leave ports 3011 and 43119 free. It uses Python 3 with Playwright and a locally installed Chromium executable; pass `--chromium /path/to/chromium` to override the detected path. Omit `--screenshots` for assertions only. The desktop and mobile checks exercise real browser interactions with synthetic API responses. Real identity, durable storage and execution require separate integration evidence.
+Run the five browser suites sequentially. See [Interactive curriculum](CURRICULUM.md) for lesson authoring, simulation safety and local progress. Each starts its own Next and fixture processes and closes them afterward. See [Learning pages and API boundaries](LEARNING.md) for dashboard, discovery and progress behavior. Leave ports 3011 and 43119 free. It uses Python 3 with Playwright and a locally installed Chromium executable; pass `--chromium /path/to/chromium` to override the detected path. Omit `--screenshots` for assertions only. The desktop and mobile checks exercise real browser interactions with synthetic API responses. Real identity, durable storage and execution require separate integration evidence.
 
 ## Exercise recovery and feedback
 
