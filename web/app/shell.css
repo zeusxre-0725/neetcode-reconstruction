@@ -376,3 +376,12 @@ body:has(.navigation-dialog[open]) {
         padding-inline: .5rem;
     }
 }
+
+/* Allow enlarged text to reflow without pushing Appearance off screen. */
+.shell-header, .sidebar-head { flex-wrap: wrap; }
+.route-indicator, .compact-nav, .brand, .sidebar nav a { min-width: 0; overflow-wrap: anywhere; }
+.appearance-control { max-width: 100%; }
+.appearance-control select { max-width: 100%; }
+@media (max-height: 480px) {
+    .shell-header { position: static; }
+}

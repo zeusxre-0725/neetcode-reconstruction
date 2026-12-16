@@ -38,7 +38,8 @@ export async function Catalog({ maps = false, cursor }: { maps?: boolean; cursor
     return <section className="catalog-page"><header className="hero">
         <div className="hero-copy"><div className="eyebrow"><Network size={16} aria-hidden="true" /> Computer science</div>
             <h1>{maps ? 'Roadmaps' : 'Practice library'}</h1>
-            <p>{maps ? 'Explore each track’s topics and prerequisites.' : 'Choose a track to explore topics and practice original coding exercises.'}</p>
+            <p>{maps ? 'Explore each track’s topics and prerequisites.' : 'Practice Python with original exercises or start with an interactive lesson.'}</p>
+            {!maps && <Link className="action-link" href="/learn">Explore Programming Foundations <ArrowRight size={16} aria-hidden="true" /></Link>}
         </div><CurriculumDiagram />
     </header>
     <SectionHeader title={maps ? 'Topic roadmaps' : 'Learning tracks'}

@@ -100,7 +100,7 @@ function Overview({ tracks, featured, exercises, signed, guest }: Catalog & { si
                 : <Recommendation track={featured} exercises={exercises} progress={progress} signed={signed} />)}
             {guest && <Card className="dashboard-side">
                 <h2><UserRound size={19} aria-hidden="true" /> Practice as a guest</h2>
-                <p>Read the examples and try writing a solution. Sign in to save drafts, run code and track solved exercises.</p>
+                <p>Write Python in this tab. Sign in to save drafts and track solved exercises. Running code requires an available worker.</p>
                 <Login>Sign in to save progress</Login>
             </Card>}
             {signed && <RecentActivity exercises={exercises} featured={featured} />}

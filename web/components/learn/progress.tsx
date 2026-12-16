@@ -71,17 +71,26 @@ export function LearningLink({ course, title }: { course: Outline; title: string
     const next = !unavailable && data ? resume(course, data) : undefined;
     return <div className="learning-link">
         <BookOpen aria-hidden="true" size={22} />
-        <div><strong>{title}</strong>
+        <div><div className="eyebrow">Interactive learning</div>
+            <h2>{title}</h2>
+            <p>Trace a program, predict its next step and test your reasoning.</p>
             <small>{next ? next.title : course.lessons.length + ' interactive lessons'}
                 {data && !unavailable && ' · ' + data.completed.length + ' completed in this browser'}</small></div>
-        <Link className="action-link" href={next ? '/learn/' + next.slug : '/learn'}>
+        <Link className="button primary" href={next ? '/learn/' + next.slug : '/learn'}>
             {next ? 'Continue learning' : 'View module'} <ArrowRight size={16} aria-hidden="true" />
         </Link>
     </div>;
 }
 
-export function LocalProgress({ course, lesson }: { course: Outline; lesson?: string }) {
-    const { data, update, unavailable } = useProgress(course, lesson);
+export function LocalProgress({ course, lesson }: { course: Outline; lesson: string }) {
+    const progress = useProgress(course, lesson);
+    return <ProgressPanel course={course} lesson={lesson} progress={progress} />;
+}
+
+function ProgressPanel({ course, lesson, progress }: {
+    course: Outline; lesson?: string; progress: ReturnType<typeof useProgress>;
+}) {
+    const { data, update, unavailable } = progress;
     const [confirming, confirm] = useState(false);
     if (unavailable) return <p role="status">Local progress is unavailable. You can still use the lessons.</p>;
     if (!data) return <p role="status">Checking local progress…</p>;
@@ -89,7 +98,7 @@ export function LocalProgress({ course, lesson }: { course: Outline; lesson?: st
     const next = resume(course, data);
     return <div className="local-progress">
         <ProgressMeter label="lessons completed" value={data.completed.length} total={course.lessons.length} />
-        <small>Saved in this browser only. Lesson marks are separate from graded practice.</small>
+        <small>Saved in this browser only. Your marks track reading and do not certify mastery or earn exercise credit.</small>
         {lesson ? <Button variant={done ? 'secondary' : 'primary'} aria-pressed={!!done}
             onClick={() => update(done ? 'unmark' : 'mark')}>
             <Check size={16} aria-hidden="true" />{done ? 'Completed · Undo' : 'Mark lesson complete'}</Button>
@@ -107,11 +116,25 @@ export function LocalProgress({ course, lesson }: { course: Outline; lesson?: st
     </div>;
 }
 
-export function LessonList({ course, minutes }: { course: Outline; minutes: number[] }) {
-    const { data, unavailable } = useProgress(course);
+export function ModuleOverview({ course, minutes }: { course: Outline; minutes: number[] }) {
+    // A single snapshot keeps the list and meter in sync after a reset in this tab.
+    const progress = useProgress(course);
+    return <div className="lesson-grid">
+        <section>
+            <h2>Lessons</h2>
+            <LessonList course={course} minutes={minutes} completed={progress.unavailable ? [] : progress.data?.completed ?? []} />
+        </section>
+        <aside className="panel study-side">
+            <h2>Your progress</h2>
+            <ProgressPanel course={course} progress={progress} />
+        </aside>
+    </div>;
+}
+
+function LessonList({ course, minutes, completed }: { course: Outline; minutes: number[]; completed: string[] }) {
     return <ol className="lesson-list">
         {course.lessons.map((lesson, i) => {
-            const done = !unavailable && data?.completed.includes(lesson.id);
+            const done = completed.includes(lesson.id);
             return <li key={lesson.id}>
                 <Link href={'/learn/' + lesson.slug}>
                     <span className="lesson-node" data-done={done}>

@@ -13,7 +13,7 @@ main > .learn {
     border-radius: var(--radius);
     margin-bottom: var(--space-8);
 }
-.module-intro p, .lesson-body header p { margin-top: var(--space-3); max-width: 68ch; }
+.module-intro p, .reading header p { margin-top: var(--space-3); max-width: 68ch; }
 .module-intro .meta { display: flex; gap: .5rem; align-items: center; margin-top: 1.25rem; }
 .lesson-grid {
     display: grid;
@@ -62,6 +62,11 @@ main > .learn {
 }
 .lesson-node[data-done="true"] { background: var(--success-soft); }
 .lesson-node[data-done="true"] svg { color: var(--success); }
+.reading { grid-template-rows: auto auto auto 1fr; row-gap: 1.15rem; line-height: 1.65; }
+.reading > header { grid-area: 1 / 1; }
+.reading .goals { grid-area: 1 / 2 / 3; }
+.reading .lesson-body { grid-area: 2 / 1 / 5; }
+.reading .marks { grid-area: 3 / 2; }
 .lesson-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.15rem; line-height: 1.65; }
 .lesson-body > p { color: var(--text-muted); }
 .prediction {
@@ -153,7 +158,10 @@ main > .learn {
 @media (max-width: 72rem) {
     .lesson-grid { grid-template-columns: minmax(0, 1fr); }
     .study-side { grid-row: 1; }
-    .lesson-grid:has(.lesson-body) .study-side { grid-row: auto; }
+    .reading { grid-template-rows: auto; }
+    .reading > header, .reading .goals, .reading .lesson-body, .reading .marks { grid-area: auto; }
+    .reading .goals { padding: 1rem; }
+    .reading .goals ul { margin-block: .35rem; }
 }
 @media (max-width: 36rem) {
     main > .learn { padding-top: 1.25rem; }
@@ -170,3 +178,16 @@ main > .learn {
     .lab-inputs label:first-child { flex-basis: 9rem; }
     .lab-inputs label + label { flex-basis: 4.5rem; }
 }
+.construction { padding: 1rem; font-size: var(--text-sm); }
+.construction h2 { margin-bottom: .45rem; }
+.construction .choices { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
+.construction .choices .button { max-width: 100%; white-space: normal; }
+.construction [role=status]:not(.feedback) {
+    padding: .75rem 1rem;
+    margin-top: .85rem;
+    background: var(--surface-muted);
+    border-radius: var(--radius-sm);
+}
+.construction ol { margin: 0; padding-left: 1.5rem; }
+.construction code { font: .875rem var(--font-mono); }
+.construction .feedback { margin: .85rem 0 0; }

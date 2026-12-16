@@ -103,6 +103,14 @@ export function exerciseBackLink(params: SearchParams) {
     return { href: trackHref(track, map, trackFilters(params), exploreContext(params)), label: map ? 'Back to roadmap' : 'Back to track' };
 }
 
+export function exerciseHistoryHref(params: SearchParams) {
+    if (exerciseBackLink(params).href === '/') return '/me/history';
+    const query = navigationQuery(trackFilters(params), exploreContext(params));
+    query.set('track', String(params.track));
+    if (params.view === 'map') query.set('view', 'map');
+    return withQuery('/me/history', query);
+}
+
 export function sampleLabel(caseId: string, examples?: Problem['examples']) {
     const index = examples?.findIndex(example => example.id === caseId) ?? -1;
     return index < 0 ? 'Selected sample' : 'Selected example ' + (index + 1);

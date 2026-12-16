@@ -6,7 +6,24 @@ export type Prediction = {
     hint: string;
 } & ({ format: 'number'; answer: number } | { format: 'choice'; options: string[]; answer: string });
 
+export type ConstructionTask = {
+    type: 'construct';
+    prompt: string;
+    // Authored dependency order. The choice list uses a separate fixed permutation.
+    steps: { instruction: string; hint: string }[];
+    result: string;
+};
+
+export function checkOrder(task: ConstructionTask, order: number[]) {
+    if (order.length > task.steps.length) return { complete: false, message: 'Remove the extra instruction.' };
+    const wrong = order.findIndex((choice, position) => choice !== position);
+    if (wrong !== -1) return { complete: false, message: task.steps[wrong].hint };
+    if (order.length < task.steps.length) return { complete: false, message: 'Use each instruction once.' };
+    return { complete: true, message: task.result };
+}
+
 export type Block =
+    | ConstructionTask
     | { type: 'concept'; text: string }
     | { type: 'lab'; title: string; activity: Activity; experiment: string }
     | { type: 'predict'; question: Prediction }
@@ -59,6 +76,13 @@ export function validateCourse(course: Curriculum) {
         for (const block of blocks) {
             if (block.type === 'concept' && !block.text.trim()) throw new Error('Missing explanation');
             if (block.type === 'apply' && (!block.task.trim() || !block.check.trim())) throw new Error('Incomplete task');
+            if (block.type === 'construct') {
+                const { steps } = block;
+                if (!block.prompt.trim() || !block.result.trim() || steps.length < 2 || steps.length > 6 ||
+                    steps.some(s => !s.instruction.trim() || !s.hint.trim()) ||
+                    new Set(steps.map(s => s.instruction.trim())).size !== steps.length)
+                    throw new Error('Invalid construction task');
+            }
             if (block.type === 'lab') {
                 if (!block.title.trim() || !block.experiment.trim()) throw new Error('Incomplete lab');
                 validateActivity(block.activity);

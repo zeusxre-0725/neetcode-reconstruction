@@ -1,15 +1,16 @@
+import { Suspense } from 'react';
 import { LearningLink } from '@/components/learn/progress';
 import { foundations, outline } from '@/lib/learn/foundations';
 import Link from 'next/link';
 import { Compass } from 'lucide-react';
 import { Dashboard } from '@/components/dashboard';
-import { PageHeader } from '@/components/ui';
+import { LoadingState, PageHeader } from '@/components/ui';
 import { published } from '@/lib/server';
 import type { Page, Row, TrackSummary } from '@/lib/types';
 import { problemQuery } from '@/lib/workflow';
 import './dashboard.css';
 
-export default async function DashboardPage() {
+async function PracticeOverview() {
     // Bound the preview to one catalog page and one page of exercises in catalog order.
     const tracks = await published<Page<TrackSummary>>('/tracks?limit=4').catch(() => null);
     const featured = tracks?.items.find(track => track.problemCount > 0);
@@ -17,11 +18,17 @@ export default async function DashboardPage() {
         ? await published<Page<Row>>(problemQuery(featured.slug, {})).catch(() => null)
         : null;
 
+    return <Dashboard tracks={tracks} featured={featured} exercises={exercises} />;
+}
+
+export default function DashboardPage() {
     return <section className="dashboard">
         <PageHeader title="Learning dashboard" action={
             <Link className="button" href="/explore"><Compass size={16} aria-hidden="true" /> Explore domains</Link>
         } />
         <LearningLink course={outline} title={foundations.title} />
-        <Dashboard tracks={tracks} featured={featured} exercises={exercises} />
+        <Suspense fallback={<LoadingState skeleton>Loading practice…</LoadingState>}>
+            <PracticeOverview />
+        </Suspense>
     </section>;
 }
