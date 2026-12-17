@@ -76,26 +76,30 @@ export function validateCourse(course: Curriculum) {
         for (const block of blocks) {
             if (block.type === 'concept' && !block.text.trim()) throw new Error('Missing explanation');
             if (block.type === 'apply' && (!block.task.trim() || !block.check.trim())) throw new Error('Incomplete task');
-            if (block.type === 'construct') {
-                const { steps } = block;
-                if (!block.prompt.trim() || !block.result.trim() || steps.length < 2 || steps.length > 6 ||
-                    steps.some(s => !s.instruction.trim() || !s.hint.trim()) ||
-                    new Set(steps.map(s => s.instruction.trim())).size !== steps.length)
-                    throw new Error('Invalid construction task');
-            }
+            if (block.type === 'construct' || block.type === 'predict') validateQuestion(block);
             if (block.type === 'lab') {
                 if (!block.title.trim() || !block.experiment.trim()) throw new Error('Incomplete lab');
                 validateActivity(block.activity);
-            }
-            if (block.type === 'predict') {
-                const q = block.question;
-                if (!q.prompt.trim() || !q.reason.trim() || !q.hint.trim() || (q.format === 'number' ?
-                    !Number.isSafeInteger(q.answer) : q.options.length < 2 || q.options.some(option => !option.trim()) || new Set(q.options).size !== q.options.length || !q.options.includes(q.answer)))
-                    throw new Error('Invalid prediction');
             }
         }
         ids.add(id);
         slugs.add(slug);
     }
     return course;
+}
+
+export function validateQuestion(block: Extract<Block, { type: 'construct' | 'predict' }>) {
+    if (block.type === 'construct') {
+        const { steps } = block;
+        if (!block.prompt.trim() || !block.result.trim() || steps.length < 2 || steps.length > 6 ||
+            steps.some(s => !s.instruction.trim() || !s.hint.trim()) ||
+            new Set(steps.map(s => s.instruction.trim())).size !== steps.length)
+            throw new Error('Invalid construction task');
+    }
+    if (block.type === 'predict') {
+        const q = block.question;
+        if (!q.prompt.trim() || !q.reason.trim() || !q.hint.trim() || (q.format === 'number' ?
+            !Number.isSafeInteger(q.answer) : q.options.length < 2 || q.options.some(option => !option.trim()) || new Set(q.options).size !== q.options.length || !q.options.includes(q.answer)))
+            throw new Error('Invalid prediction');
+    }
 }

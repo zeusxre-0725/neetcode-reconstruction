@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { isCorrect, type Prediction } from '@/lib/learn/content';
 import { Button, Input, Feedback } from '../ui';
 
-export function PredictionCard({ question }: { question: Prediction }) {
+export function PredictionCard({ question, title = 'Predict the outcome' }: { question: Prediction; title?: string }) {
     const [answer, setAnswer] = useState('');
     const [submitted, submit] = useState(false);
     const correct = isCorrect(question, answer);
@@ -14,7 +14,7 @@ export function PredictionCard({ question }: { question: Prediction }) {
     }
     return <form className="prediction" onSubmit={event => { event.preventDefault(); submit(true); }}>
         <fieldset>
-            <legend>Predict the outcome</legend>
+            <legend>{title}</legend>
             <p>{question.prompt}</p>
             <div className="answer-row">
                 {question.format === 'number' ?

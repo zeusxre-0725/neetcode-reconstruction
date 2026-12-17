@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Clock, BookOpen } from 'lucide-react';
 import { foundations as course, outline } from '@/lib/learn/foundations';
 import { ModuleOverview } from '@/components/learn/progress';
@@ -13,6 +14,7 @@ export default function Learn() {
             <p>{course.description}</p>
             <div className="meta"><Clock size={15} aria-hidden="true" />
                 {minutes.reduce((total, n) => total + n, 0)} min estimated · No prior coding required</div>
+            <Link className="action-link" href="/learn/labs">Explore concept labs →</Link>
         </header>
         <ModuleOverview course={outline} minutes={minutes} />
     </>;

@@ -66,6 +66,14 @@ function useProgress(course: Outline, lesson?: string) {
     return { data: current?.data, update, unavailable: failed || Boolean(error) };
 }
 
+export function LabLink({ course }: { course: Outline }) {
+    const { data, unavailable } = useProgress(course);
+    const next = !unavailable && data ? resume(course, data) : undefined;
+    return <Link className="action-link" href={next ? '/learn/' + next.slug : '/learn/labs'}>
+        {next ? 'Continue labs' : 'Explore concept labs'} <ArrowRight size={16} aria-hidden="true" />
+    </Link>;
+}
+
 export function LearningLink({ course, title }: { course: Outline; title: string }) {
     const { data, unavailable } = useProgress(course);
     const next = !unavailable && data ? resume(course, data) : undefined;

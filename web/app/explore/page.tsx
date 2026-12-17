@@ -1,3 +1,4 @@
+import { labs } from '@/lib/learn/labs';
 import { foundations } from '@/lib/learn/foundations';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Layers3, Search } from 'lucide-react';
@@ -59,16 +60,18 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
     const other = tracks.filter(track =>
         !domains.some(domain => domain.trackSlugs?.includes(track.slug)) && matchesTrack(track));
     const results = domains.flatMap(domain => {
-        const planned = !domain.trackSlugs && !domain.learn;
+        const planned = !domain.trackSlugs && !domain.learn && !domain.labs;
         const domainMatch = matches(domain.title) || matches(domain.description);
         const learn = domain.learn && !plannedOnly && (domainMatch || matches(foundations.subtitle) ||
             foundations.lessons.some(lesson => matches(lesson.title)));
+        const hasLabs = domain.labs && !plannedOnly && (domainMatch || matches('Concept labs') ||
+            labs.some(lesson => matches(lesson.title) || lesson.objectives.some(matches)));
         const paths = tracks.filter(track => domain.trackSlugs?.includes(track.slug) && (domainMatch || matchesTrack(track)));
         const showPlanned = planned && context.availability !== 'available';
         // A track absent from one page may still be published elsewhere.
         const showUnavailable = !planned && !paged && !context.availability;
-        if (!learn && !paths.length && !(domainMatch && (showPlanned || showUnavailable))) return [];
-        return [{ ...domain, learn, paths, planned }];
+        if (!learn && !hasLabs && !paths.length && !(domainMatch && (showPlanned || showUnavailable))) return [];
+        return [{ ...domain, learn, hasLabs, paths, planned }];
     });
 
     return <section className={styles.page}>
@@ -87,12 +90,12 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
         {results.length > 0 && <>
             <SectionHeader title="Domains" meta={`${results.length} ${results.length === 1 ? 'domain' : 'domains'}`} />
             <div className={styles.grid}>
-                {results.map(({ title, description, icon: Icon, learn, paths, planned }) =>
-                    <Card key={title} className={learn || paths.length ? styles.available : styles.domain}>
+                {results.map(({ title, description, icon: Icon, learn, hasLabs, paths, planned }) =>
+                    <Card key={title} className={learn || hasLabs || paths.length ? styles.available : styles.domain}>
                         <div className={styles.copy}>
                             <div className={styles.status}>
                                 <Icon size={23} aria-hidden="true" />
-                                {learn || paths.length ? <Badge tone="success"><CheckCircle2 size={13} aria-hidden="true" /> Available</Badge>
+                                {learn || hasLabs || paths.length ? <Badge tone="success"><CheckCircle2 size={13} aria-hidden="true" /> Available</Badge>
                                     : planned ? <Badge>Planned</Badge>
                                     : <Badge tone="warning">{page ? 'Unavailable' : 'Availability unknown'}</Badge>}
                             </div>
@@ -102,6 +105,10 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
                         {learn && <div className={styles.roadmap}>
                             <Link className="action-link" href="/learn">Explore lessons <ArrowRight size={16} aria-hidden="true" /></Link>
                             <span className="meta">{foundations.lessons.length} interactive lessons</span>
+                        </div>}
+                        {hasLabs && <div className={styles.roadmap}>
+                            <Link className="action-link" href="/learn/labs">Explore concept labs <ArrowRight size={16} aria-hidden="true" /></Link>
+                            <span className="meta">{labs.length} interactive labs</span>
                         </div>}
                         {paths.map(track => <Roadmap key={track.slug} track={track} context={context} />)}
                     </Card>)}

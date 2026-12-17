@@ -8,6 +8,7 @@ type Domain = {
     description: string;
     icon: LucideIcon;
     learn?: boolean;
+    labs?: boolean;
     trackSlugs?: readonly string[];
 };
 
@@ -18,7 +19,7 @@ export const domains: readonly Domain[] = [
         description: 'Turn a problem into a program using conditions, loops and small functions. Trace the values as your code runs.',
     },
     {
-        title: 'Data structures and algorithms', icon: GitBranch,
+        title: 'Data structures and algorithms', icon: GitBranch, labs: true,
         description: 'Choose a way to organize data, then compare how much time and memory different solutions need.',
     },
     {

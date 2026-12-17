@@ -41,3 +41,38 @@ Marks are self-reported, local to this browser and independent of exercise credi
 ## Verify
 
 From `web/`, run `npm test` and then `python3 tests/browser/curriculum.py`. The latter starts the isolated guest fixture, tests in Chromium and accepts `--screenshots /tmp/fieldwork-curriculum`. [Development instructions](DEVELOPMENT.md) cover prerequisites, the browser suites, type checks, lint, the production scan and sanitizer comparison.
+
+## Concept labs · From calls to collections
+
+The second module lives at `/learn/labs`. Each row below has an explicit `/learn/<slug>` route. Estimates and objectives live in the corresponding `lib/learn/<slug>-lesson.ts`. The independent `concept-labs` version 1 record reuses the same guest and account rules. Foundations records and URLs retain their meaning. Dashboard can resume each module separately.
+
+| Slug | Suggested prerequisite | Experiment |
+| --- | --- | --- |
+| functions | Variables and program state | Compare two local bindings during a nested call and follow a result back. |
+| recursion | Functions | Count seats with a correct, early or missing stop rule. Seven open calls is the simulation limit. |
+| references | Arrays and indexing | Compare aliases, shallow list copies and rebinding with symbolic object labels. |
+| dynamic-arrays | References | Insert and delete at chosen indices. Count copies and shifts in an abstract doubling model. |
+| linked-lists | References | Follow a cursor and inspect individual link writes for insertion, deletion and endpoint repair. |
+| stacks-queues | Linked lists | Replay arrivals and removals in both policies, then order four operations to reach two target states. |
+| sorting | Dynamic arrays | Inspect three simultaneous traces. Count value comparisons and swaps. Follow arrival tags through ties. |
+
+### Authoring and evidence
+
+1. Add a stable concept slug and a `LabLesson` in `labs.ts` via a separate content file. Specify an earlier concept or foundation ID. Keep reasoning, answers, hints, transfer prompts and optional construction steps in authored data. Use the existing reader and explicit page pattern. The final lesson links back to the module for further experiments.
+2. Register one trusted `Model` in `models.ts`. Its pure run function produces a finite sequence of scenes. Choose shorter model-specific bounds before writing loops. Keep each snapshot independent of later mutations. Only `simulate` dispatches edited data. It checks select choices, integer ranges, 48-character inputs and up to six list values by default, eight for jobs. Each trace allows 2–160 scenes, up to eight lanes per scene and sixteen tiles per lane. Pseudocode strings are display text. There is no interpreter, generated program, API call or user-defined operation.
+3. Represent state with ordered tiles for bindings, frames, indexed cells, stack or queue. Link nodes by symbolic ID. Trees group children by level and require one connected root. Directed graphs display adjacency by destination ID and may include cycles. These two primitives have no published tree or graph lesson. For comparisons, supply the current line and reason per lane. Hold completed lanes at their final state. Only the chosen algorithm controls the highlighted line. Steps are teaching units, never elapsed work.
+4. Test expected transitions, predictions, empty and maximum inputs, ties and invalid data. Exercise keyboard and touch navigation. The shared playback hook schedules a single timeout. Manual navigation, edits and unmounting cancel it. Editing restarts with the new data. Restart preserves inputs. There is no autoplay or animated interpolation.
+
+The lab slug is also its concept ID. The versioned outline, objectives, prerequisites and stable activity IDs from `evidence()` could connect future diagnostic prompts to earlier concepts. Categories distinguish observation, prediction, reasoning, construction and transfer. These are authoring references only. Nothing collects answers, diagnoses mastery or grades a learner. Future recommendations would need validated evidence, an explicit rationale and a way to revisit prerequisites.
+
+### Preliminary domain map
+
+| Domain | Available now | Planned direction |
+| --- | --- | --- |
+| Programming | Foundations, functions, recursion and references | Language fluency and debugging |
+| Data structures and algorithms | Array, list, stack, queue, search, sorting and growth models | Trees, graphs and algorithm design |
+| Discrete mathematics and theory | — | Logic, proofs, combinatorics and computation |
+| Architecture and operating systems | — | Representation, processor, memory and processes |
+| Networks and databases | — | Protocols, data models, queries and transactions |
+| Software engineering and web | — | Testing, design, collaboration and guided projects |
+| Security and AI | — | Threat models, data, learning and evaluation |
