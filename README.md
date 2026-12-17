@@ -12,7 +12,7 @@ CREATE ROLE catalog_owner LOGIN CREATEROLE;
 CREATE DATABASE catalog OWNER catalog_owner;
 ```
 
-From the repository root:
+For a **fresh database**, run the following from the repository root. For an existing database already at 004, use the upgrade command below.
 
 ```sh
 python3 -m venv .venv
@@ -25,7 +25,15 @@ done
 python -m publisher
 ```
 
-On a fresh database apply all numbered migrations in filename order as the schema owner with permission to create roles. Run the publisher with the owner connection. Use PostgreSQL's normal credential configuration, such as a protected password file. For an existing installation apply only pending migrations in order. Replaying older migrations on an active queue can temporarily restore older function definitions. Replaying an identical manifest preserves IDs, row counts and catalog versions. Changed content requires a newer integer revision. To verify and publish another supported manifest, run `python -m publisher path/to/manifest.json`. The current publisher supports the built-in quiet-spell Python reference only.
+For upgrades, apply only pending migrations in order as the schema owner. Replaying 004 on an active queue would restore older function definitions. On a database already at 004, run this command once with the owner connection configured.
+
+```sh
+psql "$PUBLISH_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f migrations/005_execution_protocol.sql
+```
+
+Migration 005 initially selects Protocol 1 for compatibility. The current worker serves Protocol 2. Follow the [admission and rollback procedure](judge/README.md#queue-compatibility-and-rollout) before expecting new jobs to reach that worker.
+
+Use a protected PostgreSQL password file or equivalent local credential configuration. The publisher needs the owner connection. Replaying an identical manifest preserves IDs, row counts and catalog versions. Changed content requires a newer integer revision. Run `python -m publisher path/to/manifest.json` to verify and publish another supported manifest. The publisher currently supports the built-in Quiet Spell Python reference only.
 
 Create a dedicated login once using an administrator. For password authentication, set the password interactively:
 
@@ -117,7 +125,7 @@ python -m pip install uvloop
 CATALOG_STANDALONE=1 python -m pytest -q
 ```
 
-This mode runs the publisher SQL and API queries against disposable PostgreSQL standalone backends and sends HTTP requests in process. It skips concurrent publication and concurrent first-login tests. The live isolation test also skips without a configured disposable judge host. Use the default networked mode to verify psycopg transport, transaction snapshots across request queries, and concurrent publication.
+This mode runs the publisher SQL and API queries against disposable PostgreSQL standalone backends and sends HTTP requests in process. It skips concurrent publication and concurrent first-login tests. Use the default multi-session mode to verify psycopg transport, transaction snapshots across request queries, and concurrent publication. Both modes skip the four dedicated-host tests unless explicitly enabled on a prepared host.
 
 
 ## Working together
