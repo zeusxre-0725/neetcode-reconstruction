@@ -25,7 +25,7 @@ done
 python -m publisher
 ```
 
-Apply all four migrations in filename order as the schema owner with permission to create roles. Run the publisher with the owner connection. Use PostgreSQL's normal credential configuration, such as a protected password file. The migration is transactional and safe to rerun. Replaying an identical manifest preserves IDs, row counts and catalog versions. Changed content requires a newer integer revision. To verify and publish another supported manifest, run `python -m publisher path/to/manifest.json`. The current publisher supports the built-in quiet-spell Python reference only.
+On a fresh database apply all numbered migrations in filename order as the schema owner with permission to create roles. Run the publisher with the owner connection. Use PostgreSQL's normal credential configuration, such as a protected password file. For an existing installation apply only pending migrations in order. Replaying older migrations on an active queue can temporarily restore older function definitions. Replaying an identical manifest preserves IDs, row counts and catalog versions. Changed content requires a newer integer revision. To verify and publish another supported manifest, run `python -m publisher path/to/manifest.json`. The current publisher supports the built-in quiet-spell Python reference only.
 
 Create a dedicated login once using an administrator. For password authentication, set the password interactively:
 

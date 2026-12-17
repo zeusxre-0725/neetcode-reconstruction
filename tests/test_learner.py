@@ -74,7 +74,8 @@ def test_guest_cannot_save(client):
     assert response.status_code == 401
 
 
-def test_execution_workflow_and_shared_credit(client, accounts, db):
+@pytest.mark.parametrize("protocol", [1, 2])
+def test_execution_workflow_and_shared_credit(client, accounts, db, protocol):
     """Drive real API/queue transitions. The test controller supplies fixed verdicts."""
     active, users = accounts
     exercise = client.get(BASE + "/problems/quiet-spell").json()
@@ -89,17 +90,26 @@ def test_execution_workflow_and_shared_credit(client, accounts, db):
         return client.post(BASE + "/executions", headers={"Idempotency-Key":str(key)}, json=body)
 
     assert client.get(progress).json()["solved"] == 0
-    unavailable = enqueue("sample", uuid4())
-    assert unavailable.status_code == 503
+    for mode in ("sample", "submit"):
+        unavailable = enqueue(mode, uuid4())
+        assert unavailable.status_code == 503
     assert client.get(BASE + "/me/executions").json()["items"] == []
-    db.execute(sql.SQL("SELECT judge.heartbeat({}, {})").format(sql.Literal(uuid4()), sql.Literal(image)).as_string())
+    if protocol == 2:
+        db.execute(sql.SQL("UPDATE judge.admission SET protocol=2, image={}").format(sql.Literal(image)).as_string())
+    db.execute(sql.SQL("SELECT judge.heartbeat({}, {}, {})").format(
+        sql.Literal(uuid4()), sql.Literal(image), sql.Literal(protocol)).as_string())
+    practice = client.get(BASE + "/tracks/sensor-basics/problems").json()["items"]
+    roadmap = client.get(BASE + "/tracks/sensor-basics/problems?topic=reading-streams").json()["items"]
+    for rows in (practice, roadmap):
+        assert exercise["id"] in [row["id"] for row in rows]
     for mode, outcome in (("sample","sample_passed"), ("submit","accepted"), ("submit","accepted")):
         key = uuid4()
         response = enqueue(mode, key)
         assert response.status_code == 202, response.text
         job = UUID(response.json()["id"])
         assert enqueue(mode,key).json()["id"] == str(job)
-        claimed = db.scalar(sql.SQL("SELECT token FROM judge.claim({})").format(sql.Literal(image)).as_string())
+        claimed = db.scalar(sql.SQL("SELECT token FROM judge.claim({}, {})").format(
+            sql.Literal(image), sql.Literal(protocol)).as_string())
         assert claimed
         assert db.scalar(sql.SQL("SELECT judge.finish({}, {}, {}, NULL)").format(
             sql.Literal(job), sql.Literal(UUID(str(claimed))), sql.Literal(outcome)).as_string())
@@ -107,7 +117,10 @@ def test_execution_workflow_and_shared_credit(client, accounts, db):
         assert details["verdict"] == outcome
         if mode == "submit":
             assert "cases" not in details
-        assert client.get(progress).json()["solved"] == (0 if mode == "sample" else 1)
+        shared = client.get(progress).json()
+        assert shared["solved"] == (0 if mode == "sample" else 1)
+        solved = [row["problemId"] for row in shared["items"] if row["status"] == "solved"]
+        assert solved == ([] if mode == "sample" else [exercise["id"]])
 
     history = client.get(BASE + "/me/executions").json()["items"]
     assert len(history) == 3
