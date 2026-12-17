@@ -1,6 +1,6 @@
 # Private beta acceptance
 
-Keep invitations closed until the release owner records an owner, date, revision and evidence for each gate. Use [restricted staging](STAGING.md) first.
+Keep invitations closed until the release owner records an owner, date, revision and evidence for each gate. Use [restricted staging](STAGING.md) and the [D2 gates](../deploy/guest/README.md) first.
 
 ## Before restricted staging
 
@@ -10,7 +10,8 @@ Keep invitations closed until the release owner records an owner, date, revision
 
 ## Before inviting authenticated learners
 
-- [ ] Backend owner confirms the four outstanding mandatory live gVisor checks, execution admission policy and end-to-end security verification. Installation and regression results alone do not clear this gate.
+- [ ] Backend reports 15/15 canonical gVisor checks passed, including all four mandatory live tests. Independently validate the evidence against the exact release source, runtime and image. Confirm admission and emergency shutdown policy. Worker-backed two-account end-to-end verification remains pending. Guest staging never connects to this worker.
+- [ ] Demonstrate database restore, reconciled pending jobs, invalidated restored sessions, monitoring, cost controls and rollback before retaining learner data.
 - [ ] Verify callback routing and log redaction with synthetic identity data. Test sign-in, logout, expiry, CSRF and isolation across two accounts on the deployed origin.
 - [ ] Demonstrate save, reload in another session, conflicting saves, failed saves and guest handoff with disposable drafts. Confirm recovery advice when storage is blocked.
 - [ ] With separate authorization, verify unavailable capacity, queuing, retries, public samples, submissions, verdicts, attempt history and server-authoritative credit. Confirm no private tests reach the browser.

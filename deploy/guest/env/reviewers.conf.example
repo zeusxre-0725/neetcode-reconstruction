@@ -1,0 +1,2 @@
+# One approved, nonzero serial per line from the dedicated client CA.
+"<client-certificate-serial-hex>" 1;

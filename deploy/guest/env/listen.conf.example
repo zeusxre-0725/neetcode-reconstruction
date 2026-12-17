@@ -1,0 +1,2 @@
+# Use the private NIC address. Never use a wildcard or public address.
+listen <private-ipv4>:8443 ssl;

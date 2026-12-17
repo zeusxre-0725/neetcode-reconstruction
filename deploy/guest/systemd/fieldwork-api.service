@@ -1,0 +1,33 @@
+[Unit]
+Description=Fieldwork guest catalog API
+After=postgresql.service
+Wants=postgresql.service
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+User=fieldwork_api
+WorkingDirectory=/opt/fieldwork/current/api
+EnvironmentFile=/etc/fieldwork/api.env
+EnvironmentFile=/etc/fieldwork/catalog.env
+ExecStart=/usr/bin/python3.12 -I -B -S guest_api.py
+Restart=on-failure
+RestartSec=5
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_UNIX
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+CapabilityBoundingSet=
+UMask=0077
+StandardOutput=null
+StandardError=null
+LimitCORE=0
+MemoryAccounting=true
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target
