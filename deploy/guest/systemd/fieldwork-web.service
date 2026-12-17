@@ -1,0 +1,34 @@
+[Unit]
+Description=Fieldwork Next.js guest reader
+After=fieldwork-api.service
+Wants=fieldwork-api.service
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+User=fieldwork_web
+WorkingDirectory=/opt/fieldwork/current/web
+EnvironmentFile=/etc/fieldwork/web.env
+ExecStartPre=/usr/bin/test ${API_INTERNAL_URL} = http://127.0.0.1:8000
+ExecStart=/usr/bin/env -i NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 API_INTERNAL_URL=${API_INTERNAL_URL} /opt/node/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+Restart=on-failure
+RestartSec=5
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_UNIX
+InaccessiblePaths=-/run/postgresql
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+CapabilityBoundingSet=
+UMask=0077
+StandardOutput=null
+StandardError=null
+LimitCORE=0
+MemoryAccounting=true
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

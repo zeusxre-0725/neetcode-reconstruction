@@ -1,0 +1,31 @@
+[Unit]
+Description=Fieldwork restricted HTTPS ingress
+After=network-online.target fieldwork-web.service
+Wants=network-online.target fieldwork-web.service
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+User=fieldwork_edge
+RuntimeDirectory=fieldwork-edge
+ExecStartPre=/usr/sbin/nginx -t -e stderr -c /opt/fieldwork/current/nginx.conf
+ExecStart=/usr/sbin/nginx -e stderr -c /opt/fieldwork/current/nginx.conf -g "daemon off;"
+Restart=on-failure
+RestartSec=5
+RestrictAddressFamilies=AF_INET AF_UNIX
+InaccessiblePaths=-/run/postgresql
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+CapabilityBoundingSet=
+UMask=0077
+StandardOutput=journal
+StandardError=null
+LimitCORE=0
+MemoryAccounting=true
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

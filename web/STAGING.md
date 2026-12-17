@@ -1,10 +1,10 @@
 # Restricted frontend staging
 
-This guide covers a private, guest-only review. No deployment is performed by the test scripts. Keep real sign-in and all learner execution disabled. The repository does not provision the ingress or enforce the invitation boundary. The operator must demonstrate those controls before admitting reviewers.
+The [D1 guest package and D2 operator checklist](../deploy/guest/README.md) define the restricted candidate. These are local configurations. Azure access, pricing, networking, service enforcement and resource headroom still require operator verification. Do not admit reviewers until both owners sign off.
 
 ## Build a candidate
 
-Use a clean checkout of the approved revision, Node.js 22.20+ and npm. CI uses Node 22. From `web/` run the following with `FIELDWORK_MOCK` **unset** during build and runtime. Even a non-empty value such as `0` is rejected. Port 43119 belongs to the development fixture.
+Run these checks off-host. Use a clean checkout of the approved revision, Node.js 22.20+ and npm. CI uses Node 22. From `web/` run the following with `FIELDWORK_MOCK` **unset** during build and runtime. Even a non-empty value such as `0` is rejected. Port 43119 belongs to the development fixture.
 
 ```sh
 npm ci
@@ -18,13 +18,15 @@ python3 tests/browser/production.py
 
 The artifact check invokes `npm run build` with harmless leak-detection markers and scans the emitted files and deployment traces. The prebuild bundles the local Monaco ESM editor, workers and patched DOMPurify. The last smoke check needs Playwright, Chromium and free loopback port 3196. Run development browser suites separately as described in [DEVELOPMENT.md](DEVELOPMENT.md). Keep the revision, build ID, lockfile, checks and rollback revision together. Package the production server, runtime dependencies, Next output and public assets from the same build. Exclude developer traces, fixture sources, credentials and local environment files.
 
-## Service and ingress
+## Guest service and ingress
 
-1. Use the existing Next.js service behind the approved HTTPS ingress. Restrict the whole origin to approved reviewers. Set the server-side `API_INTERNAL_URL` to the private FastAPI origin without an API prefix, path or credentials. It defaults to loopback port 8000. Both server reads and the same-origin API proxy append `/api/v1`. Check reachability and certificate trust from the service network. No database, judge or provider secrets belong in the web service.
-2. With that environment supplied by the operator, start with `npm run start -- --hostname 127.0.0.1 --port 3000` for a same-host reverse proxy. For separate hosts, bind only within the approved private network. Do not expose the internal services directly. Serve the app, `/_next/static/` and `/monaco/` from this revision on the public origin. Preserve streaming, JavaScript module MIME types and worker paths. Avoid caching private responses, cookies and dynamically rendered pages.
-3. Preserve original browser Origin, cookie and request headers, including CSRF, idempotency and draft preconditions. Pass through status, ETag, Retry-After, redirects and separate Set-Cookie values. Respect no-store responses. Avoid logging queries, request bodies, cookies, authorization headers, source code or private results. Keep Next development mode, tracing with raw URLs and real identities separated.
-4. For guest review, require operator-enforced restrictions on provider login, authenticated access and execution admissions, including direct API requests. Verify the restrictions without submitting real code. A disabled Protocol 2 admission default alone gives no assurance that all execution paths are disabled. Do not rely on hidden buttons. If isolation cannot be demonstrated, keep access closed.
-5. For a later identity rehearsal, the backend owner configures `APP_ORIGIN` to match the exact HTTPS origin, `AUTH_SECRET`, `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` in FastAPI. Database and cursor settings remain with that service. Follow the [repository callback requirements](../README.md#start-the-api). The exact path `/api/v1/auth/callback` must route directly to FastAPI ahead of Next. Preserve query and cookies in transit, plus the response redirect and cookies. With a synthetic marker verify FastAPI receives the callback, Next never sees it and no marker appears in ingress, service, APM, trace or hosting logs. Keep real authentication disabled pending sign-off.
+Use the native units from the verified release. Nginx accepts only listed reviewer client certificates on a private HTTPS listener. Next binds to loopback port 3000. The guest ASGI wrapper binds to loopback port 8000. Never start the unrestricted FastAPI entry point in this environment. The guest database has only the catalog migration and synthetic publication. Database changes require backend approval.
+
+Keep `API_INTERNAL_URL` at `http://127.0.0.1:8000`. Set only the catalog socket connection and cursor key on the API. Keep learner, publisher, OIDC and judge credentials out of all runtime units. The guest edge strips identity headers and permits only public API GETs. The wrapper repeats the allowlist for direct and server-side reads. Login, callback, personal APIs and execution are denied. The sign-in link may remain visible.
+
+## Future identity rehearsal only
+
+This needs a separately approved environment and ingress policy. Do not relax the D1 profile in place. Preserve Origin, CSRF, idempotency, draft preconditions, ETag, Retry-After, redirects, separate Set-Cookie headers and no-store responses. Route the exact `/api/v1/auth/callback` to FastAPI ahead of Next. The backend owner sets the exact HTTPS `APP_ORIGIN`, `AUTH_SECRET`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and separate database credentials. Follow the [callback requirements](../README.md#start-the-api). Prove with a synthetic marker that Next never receives the callback and no request query, credential or marker appears in any logs or traces.
 
 ## Verify after each rollout
 
