@@ -7,13 +7,16 @@ import { Code2, Play, Send, Save, History, Maximize2, Minimize2 } from 'lucide-r
 import { ApiError, api, errorMessage } from '@/lib/api';
 import type { Attempt, Problem } from '@/lib/types';
 import { draftHeaders, executionRequest } from '@/lib/workflow';
+import { readTab, writeTab, requestKey } from '@/lib/draft-storage';
+import { useDraftWarning } from './use-draft-warning';
 import { Login, useSession } from './session';
 import { CodeEditor } from './code-editor';
 import { Result, SampleValue } from './results';
 import { Tabs } from './tabs';
 import { Button, Difficulty, IconButton, Feedback, LoadingState, Select } from './ui';
-export function Workspace({ problem, back }: {
+export function Workspace({ problem, back, historyHref }: {
     back: ReactNode;
+    historyHref: string;
     problem: Problem;
 }) {
     const [language, setLanguage] = useState(problem.languages[0].id);
@@ -28,7 +31,7 @@ export function Workspace({ problem, back }: {
                 bodyMd: string;
             }>('/problems/' + encodeURIComponent(problem.slug) + '/editorial');
             if (r.value.revisionId !== problem.revisionId)
-                throw new Error('A new revision is available. Save your work and reopen this exercise.');
+                return failReader('A new revision is available. Save your work and reopen this exercise.');
             setEditorial(r.value.bodyMd);
             failReader('');
         }
@@ -55,21 +58,22 @@ export function Workspace({ problem, back }: {
         </> },
     ];
     return <Solution key={problem.revisionId + language} problem={problem} language={language}
-        setLanguage={setLanguage} back={back}
+        setLanguage={setLanguage} back={back} historyHref={historyHref}
         reader={<Tabs label="Exercise resources" items={resources} onSelect={next => void selectTab(next)} />} />;
 }
 
-function Solution({ problem, language, setLanguage, reader, back }: {
+function Solution({ problem, language, setLanguage, reader, back, historyHref }: {
     problem: Problem;
     language: string;
     setLanguage: (language: string) => void;
     reader: ReactNode;
     back: ReactNode;
+    historyHref: string;
 }) {
     const { session, error: authError, refresh } = useSession();
     const userId = session?.user?.id, csrf = session?.csrfToken ?? '';
     const [source, setSource] = useState(problem.languages.find(l => l.id === language)!.starterSource);
-    const [plain, setPlain] = useState(false), [ready, setReady] = useState(false), [etag, setTag] = useState<string | null>(null);
+    const [plain, setPlain] = useState<boolean | null>(null), [ready, setReady] = useState(false), [etag, setTag] = useState<string | null>(null);
     const [alternative, setAlternative] = useState<{
         source: string;
         title: string;
@@ -83,6 +87,7 @@ function Solution({ problem, language, setLanguage, reader, back }: {
     } | null>(null);
     const selectedExample = problem.examples.find(item => item.id === example);
     const dirty = useRef(false);
+    const earlyEdit = useRef<string | null>(null);
     const edits = useRef(0);
     const url = '/me/drafts/' + encodeURIComponent(problem.revisionId) + '/' + encodeURIComponent(language);
     const guest = 'fieldwork:guest:' + url, pending = 'fieldwork:request:' + userId + url, previous = 'fieldwork:result:' + userId + url;
@@ -99,30 +104,30 @@ function Solution({ problem, language, setLanguage, reader, back }: {
     const [saving, setSaving] = useState(false);
     const [requestError, setRequestError] = useState('');
     const locked = running || execution === 'queued' || execution === 'running' || execution === 'Checking execution';
-    const unsaved = dirty.current && !!userId;
-    useEffect(() => {
-        if (!unsaved) return;
-        function warn(event: BeforeUnloadEvent) {
-            event.preventDefault();
-            event.returnValue = true;
-        }
-        window.addEventListener('beforeunload', warn);
-        return () => window.removeEventListener('beforeunload', warn);
-    }, [unsaved]);
+    const [storageFailed, setStorageFailed] = useState(false);
+    const unsaved = dirty.current && (!!userId || !session || storageFailed);
+    useDraftWarning(unsaved || saving);
 
     useEffect(() => { setPlain(window.matchMedia('(max-width: 760px)').matches); }, []);
     useEffect(() => {
         if (!session)
             return;
         let live = true;
-        const local = sessionStorage.getItem(guest);
+        const stored = readTab(guest);
+        if (stored === undefined) setStorageFailed(true);
+        const local = stored ?? null;
         if (!userId) {
-            if (local !== null && !dirty.current)
-                setSource(local);
+            if (earlyEdit.current !== null) {
+                // Keep typing possible while the initial session request is in flight.
+                if (local !== null && local !== earlyEdit.current) {
+                    setAlternative({ source: local, title: 'Earlier draft in this tab' });
+                    setStorageFailed(true);
+                } else setStorageFailed(!writeTab(guest, earlyEdit.current));
+            } else if (local !== null && !dirty.current) setSource(local);
             setReady(true);
             return;
         }
-        const last = sessionStorage.getItem(previous);
+        const last = readTab(previous);
         if (last) {
             setExecution('Checking execution');
             setResult({ id: last, delay: 1 });
@@ -165,7 +170,7 @@ function Solution({ problem, language, setLanguage, reader, back }: {
                 dirty.current = true;
             }
             if (remote && local === remote.source)
-                sessionStorage.removeItem(guest);
+                writeTab(guest, null);
             setReady(true);
         }
         void load();
@@ -176,17 +181,21 @@ function Solution({ problem, language, setLanguage, reader, back }: {
         setSource(v);
         dirty.current = true;
         report('');
-        if (!userId)
-            sessionStorage.setItem(guest, v);
+        if (!session) earlyEdit.current = v;
+        if (session?.user === null && !alternative) setStorageFailed(!writeTab(guest, v));
     }
     function resolveDraft(useAlternative: boolean) {
         if (alternative && useAlternative) change(alternative.source);
+        if (userId) writeTab(guest, null);
+        else {
+            earlyEdit.current = null;
+            setStorageFailed(!writeTab(guest, useAlternative && alternative ? alternative.source : source));
+        }
         setAlternative(null);
-        sessionStorage.removeItem(guest);
         fail('');
     }
     async function save() {
-        if (writing.current) return;
+        if (writing.current || !ready || alternative) return;
         writing.current = true;
         const version = edits.current;
         setSaving(true);
@@ -201,7 +210,7 @@ function Solution({ problem, language, setLanguage, reader, back }: {
                 dirty.current = false;
                 report('Draft saved.');
             }
-            sessionStorage.removeItem(guest);
+            writeTab(guest, null);
         }
         catch (e) {
             if (e instanceof ApiError && e.status === 412) {
@@ -218,7 +227,7 @@ function Solution({ problem, language, setLanguage, reader, back }: {
                 }
             }
             else
-                fail(errorMessage(e));
+                fail('Draft save unconfirmed. Copy your edits before leaving. ' + errorMessage(e));
         }
         finally {
             writing.current = false;
@@ -238,15 +247,14 @@ function Solution({ problem, language, setLanguage, reader, back }: {
             requestAnimationFrame(() => visit('results'));
         try {
             const body = JSON.stringify(executionRequest(mode, problem.revisionId, language, source, example));
-            const old = JSON.parse(sessionStorage.getItem(pending) ?? 'null') as {
-                body: string;
-                key: string;
-            } | null;
-            const key = old?.body === body ? old.key : crypto.randomUUID();
-            sessionStorage.setItem(pending, JSON.stringify({ key, body }));
+            const pendingRequest = readTab(pending);
+            const key = pendingRequest === undefined ? undefined : requestKey(pendingRequest, body);
+            if (!key || !writeTab(pending, JSON.stringify({ key, body }))) {
+                setRequestError('Cannot safely track this request in tab storage. No code was sent. Check history and copy your edits before reopening the exercise.');
+                return;
+            }
             const r = await api<Attempt>('/executions', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Idempotency-Key': key }, body });
-            sessionStorage.setItem(previous, r.value.id);
-            sessionStorage.removeItem(pending);
+            if (writeTab(previous, r.value.id)) writeTab(pending, null);
             setExecution(r.value.verdict ?? r.value.state);
             setResult({ id: r.value.id, delay: r.retry, initial: r.value });
         }
@@ -255,7 +263,8 @@ function Solution({ problem, language, setLanguage, reader, back }: {
                 setRequestError('Too many requests. Wait before trying again.');
             else if (e instanceof ApiError && e.status === 401)
                 setRequestError('Your session has expired. Sign in again to run code.');
-            else setRequestError(errorMessage(e));
+            else setRequestError(e instanceof ApiError ? errorMessage(e) :
+                'The request may have reached the service. Check My attempts before retrying.');
         }
         finally {
             sending.current = false;
@@ -314,19 +323,21 @@ function Solution({ problem, language, setLanguage, reader, back }: {
                     onChange={event => setLanguage(event.target.value)}>
                     {problem.languages.map(item => <option key={item.id}>{item.id}</option>)}
                 </Select>
-                <label><input type="checkbox" checked={plain} onChange={event => setPlain(event.target.checked)} /> Plain-text editor</label>
+                {plain !== null && <label><input type="checkbox" checked={plain}
+                    onChange={event => setPlain(event.target.checked)} /> Plain-text editor</label>}
                 <IconButton ref={focusButton} label={maximized ? 'Restore workspace' : 'Maximize editor'}
                     aria-pressed={maximized} onClick={() => maximized ? restore() : maximize(true)}>
                     {maximized ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
                 </IconButton>
             </div>
-            <CodeEditor source={source} onChange={change} plain={plain} language={language} revision={problem.revisionId} />
+            {plain === null ? <div className="editor" role="status">Preparing editor…</div> :
+                <CodeEditor source={source} onChange={change} plain={plain} language={language} revision={problem.revisionId} />}
             <div className="draft-line">
                 <span role="status">{saving ? 'Saving draft…' : alternative ? 'Compare drafts' : notice ||
-                    (authError ? 'Account unavailable' : !session ? 'Checking account…' : !userId ? 'Guest draft · This tab only' :
+                    (authError ? 'Account unavailable' : !session ? 'Checking account…' : !userId ? (storageFailed ? 'Tab storage unavailable · Copy edits before leaving' : 'Guest draft · This tab only') :
                         !ready ? (error ? 'Draft unavailable' : 'Loading draft…') :
                         unsaved ? 'Unsaved changes' : etag ? 'Saved draft' : 'Starter code')}</span>
-                {userId && <Link href="/me/history"><History size={14} aria-hidden="true" /> My attempts</Link>}
+                {userId && <Link href={historyHref}><History size={14} aria-hidden="true" /> My attempts</Link>}
             </div>
             {(error || alternative) && <div className="recovery">
                 {error && <Feedback tone="error">{error} {!ready && <Button onClick={() => {

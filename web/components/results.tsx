@@ -85,7 +85,7 @@ export function Result({ id, delay = 1, examples, initial, onUpdate }: {
             clearTimeout(timer);
             void poll();
         } }
-        timer = setTimeout(poll, delay * 1000);
+        timer = setTimeout(poll, interval * 1000);
         document.addEventListener('visibilitychange', visibility);
         return () => { live = false; clearTimeout(timer); document.removeEventListener('visibilitychange', visibility); };
     }, [id, delay, retry, initial, onUpdate]);

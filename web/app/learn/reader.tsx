@@ -1,5 +1,6 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { Construction } from '@/components/learn/construction';
 import { ArrowLeft, ArrowRight, Code2 } from 'lucide-react';
 import { foundations as course, outline } from '@/lib/learn/foundations';
 import { practice, type Block, type Lesson } from '@/lib/learn/content';
@@ -25,6 +26,7 @@ function LessonBlock({ block }: { block: Block }) {
         case 'concept': return <p>{block.text}</p>;
         case 'predict': return <PredictionCard question={block.question} />;
         case 'lab': return <Lab block={block} />;
+        case 'construct': return <Construction block={block} />;
         case 'apply': return <section className="apply-task">
             <h2>Apply it</h2><p>{block.task}</p>
             <details><summary>Check your reasoning</summary><p>{block.check}</p></details>
@@ -32,47 +34,45 @@ function LessonBlock({ block }: { block: Block }) {
     }
 }
 
-// Declare the published routes. Keep the lookup guard below for streamed requests.
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-    return course.lessons.map(({ slug }) => ({ slug }));
-}
-
-type Props = { params: Promise<{ slug: string }> };
-export async function generateMetadata({ params }: Props) {
-    const { slug } = await params;
-    const lesson = course.lessons.find(item => item.slug === slug);
-    return { title: (lesson?.title ?? 'Learn') + ' · Fieldwork' };
-}
-
-export default async function LessonPage({ params }: Props) {
-    const { slug } = await params;
+// The finite set of filesystem routes rejects unknown URLs before streaming.
+export function lessonPage(slug: string) {
     const index = course.lessons.findIndex(item => item.slug === slug);
-    if (index === -1) notFound();
+    if (index < 0) throw new Error('Unpublished lesson route');
     const lesson: Lesson = course.lessons[index];
+    return {
+        metadata: { title: lesson.title + ' · Fieldwork' },
+        Page: () => <Reader index={index} lesson={lesson} />,
+    };
+}
+
+function Reader({ index, lesson }: { index: number; lesson: Lesson }) {
     const previous = course.lessons[index - 1], next = course.lessons[index + 1];
     const prerequisite = course.lessons.find(item => item.id === lesson.prerequisite);
     return <div key={lesson.id}>
         <Link className="back" href="/learn">← {course.title}</Link>
-        <div className="lesson-grid">
-            <article className="lesson-body">
-                <header>
-                    <div className="eyebrow">Lesson {index + 1} of {course.lessons.length} · {lesson.minutes} min estimated</div>
-                    <h1>{lesson.title}</h1>
-                    <p>{lesson.motivation}</p>
-                </header>
-                {lesson.blocks.map((block, i) => <LessonBlock key={i} block={block} />)}
-                {lesson.practice && <PracticeLink reference={lesson.practice} />}
-            </article>
-            <aside className="panel study-side">
+        <article className="lesson-grid reading">
+            <header>
+                <div className="eyebrow">Lesson {index + 1} of {course.lessons.length} · {lesson.minutes} min estimated</div>
+                <h1>{lesson.title}</h1>
+                <p>{lesson.motivation}</p>
+            </header>
+            <aside className="panel study-side goals">
                 <h2>Learning objectives</h2>
                 <ul>{lesson.objectives.map(goal => <li key={goal}>{goal}</li>)}</ul>
                 {prerequisite ? <p>Builds on <Link href={'/learn/' + prerequisite.slug}>{prerequisite.title}</Link></p>
                     : <p>No prior coding required.</p>}
+            </aside>
+            <div className="lesson-body">
+                {lesson.blocks.map((block, i) => <LessonBlock key={i} block={block} />)}
+                {lesson.practice && <Suspense fallback={<p role="status">Checking practice availability…</p>}>
+                    <PracticeLink reference={lesson.practice} />
+                </Suspense>}
+            </div>
+            <aside className="panel study-side marks">
+                <h2>Your progress</h2>
                 <LocalProgress course={outline} lesson={lesson.id} />
             </aside>
-        </div>
+        </article>
         <nav className="lesson-nav" aria-label="Lesson navigation">
             {previous && <Link href={'/learn/' + previous.slug}><ArrowLeft size={16} /> Previous · {previous.title}</Link>}
             <Link href={next ? '/learn/' + next.slug : '/learn'}>{next ? 'Next · ' + next.title : 'Review module'} <ArrowRight size={16} /></Link>

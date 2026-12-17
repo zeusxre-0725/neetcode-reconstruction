@@ -11,6 +11,10 @@ All API paths below are relative to `/api/v1`. FastAPI remains the source of pub
 - **Roadmaps** show published topics in order, edges as prerequisites, and a suggested first eligible topic. Sensor Basics has a short editorial objective. Signed-in topic counts and exercise status require a matching catalog version. In a successful snapshot the API lists only submitted problems, so missing items are unattempted. Only accepted submissions earn solved credit. The public problems query handles title, topic and difficulty. Completion applies to loaded pages locally. Explore and completion parameters stay in UI links.
 - **Sign-in** from Dashboard, Explore or Learn uses the existing default return to the practice library. These routes are outside the allowlist. The practice library is on the backend return allowlist. No authentication configuration changes are required to use these pages.
 
+## Release behavior
+
+The dashboard streams the practice overview independently of the lesson entry. The lesson reader isolates optional practice links so a slow catalog cannot hold up the activity. The objectives precede the activities in reading order. Reset clears the meter and the lesson marks together. Ordered instruction activities provide feedback only. The My attempts link carries validated track and filter context back to the originating roadmap or practice list. The existing execution and session endpoints remain authoritative. See the [beta gates](BETA.md) before enabling real learner access.
+
 ## Backend coordination proposals
 
 These contracts are suggestions for future work. The frontend makes no requests to them. Personal routes would require owner isolation and writes would require the existing CSRF protections.

@@ -518,3 +518,16 @@ pre {
   .map a > svg { grid-column: 3; }
   .topic-count { grid-column: 2; }
 }
+.hero-copy > .action-link { margin-top: var(--space-4); }
+main > section { overflow-wrap: anywhere; }
+input, select { max-width: 100%; }
+
+/* The rail can leave a narrow content column even on a tablet. */
+.catalog-page { container-type: inline-size; }
+.catalog-page .track-card { flex-wrap: wrap; }
+@container (max-width: 32rem) {
+  .catalog-page .hero { grid-template-columns: minmax(0, 1fr); }
+  .catalog-page .hero-copy, .catalog-page .track-card { padding: var(--space-4); }
+  .catalog-page .card-foot { width: 100%; }
+  .catalog-page .curriculum-diagram { height: 9rem; min-height: 0; }
+}
