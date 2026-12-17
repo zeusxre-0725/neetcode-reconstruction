@@ -6,7 +6,7 @@ Keep invitations closed until the release owner records an owner, date, revision
 
 - [ ] Approve the candidate, review CI and production isolation results, prepare the previous release and name an incident contact.
 - [ ] Demonstrate HTTPS and restricted access at the actual origin. Keep real identity and learner execution disabled. Verify that unauthorized direct API requests cannot bypass the restriction.
-- [ ] Run the staging smoke checks. Confirm the eight lessons, planned domains, current Python practice and manual browser-local reading marks are presented accurately.
+- [ ] Run the staging smoke checks. Confirm the eight foundation lessons, seven concept labs, planned domains, current Python practice and manual browser-local reading marks are presented accurately.
 
 ## Before inviting authenticated learners
 

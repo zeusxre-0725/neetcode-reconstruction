@@ -1,3 +1,4 @@
+import { labs } from '../lib/learn/labs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -10,7 +11,12 @@ import { ApiError, errorMessage } from '../lib/api.ts';
 test('every published lesson has one explicit route and a transfer task', () => {
     const root = new URL('../app/learn/', import.meta.url);
     const routes = readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
-    assert.deepEqual(routes.sort(), foundations.lessons.map(l => l.slug).sort());
+    assert.deepEqual(routes.sort(), [...foundations.lessons, ...labs].map(l => l.slug).concat('labs').sort());
+    for (const lab of labs) {
+        const entry = readFileSync(new URL(lab.slug + '/page.tsx', root), 'utf8');
+        assert.ok(entry.includes("labPage('" + lab.slug + "')"));
+        assert.ok(lab.task && lab.check);
+    }
     for (const lesson of foundations.lessons) {
         const entry = readFileSync(new URL(lesson.slug + '/page.tsx', root), 'utf8');
         assert.ok(entry.includes("lessonPage('" + lesson.slug + "')"));

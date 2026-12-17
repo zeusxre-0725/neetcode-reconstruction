@@ -33,12 +33,14 @@ def measure(browser, origin, path):
                 performance.getEntriesByType('navigation')[0].loadEventEnd, shifts,
                 scripts.reduce((n,e) => n + e.decodedBodySize,0)]
         }"""))
-        if path.endswith("binary-search"):
+        if path.endswith(('binary-search', 'sorting', 'functions')):
             rows[-1].append(page.evaluate("""async () => {
                 const start = performance.now()
                 document.querySelector('[aria-label="Next step"]').click()
                 await new Promise(requestAnimationFrame)
-                if (!document.querySelector('.instruction').textContent.includes('12')) throw Error('Step failed')
+                if (!document.querySelector('.transport').textContent.includes('Step 2 of')) throw Error('Step failed')
+                if (location.pathname === '/learn/binary-search' &&
+                    !document.querySelector('.instruction').textContent.includes('12')) throw Error('Wrong midpoint')
                 return performance.now() - start
             }"""))
         page.context.close()
@@ -63,6 +65,12 @@ def smoke(browser, origin):
         expect(page.locator('.lab')).to_be_visible()
         expect(page.locator('.fixture-banner')).to_have_count(0)
     expect(page.locator('.growth-table')).to_be_visible()
+    for slug in ('functions', 'recursion', 'references', 'dynamic-arrays', 'linked-lists', 'stacks-queues', 'sorting'):
+        assert page.goto('/learn/' + slug).status == 200
+        expect(page.get_by_role('button', name='Retry account')).to_be_attached()
+        expect(page.locator('.studio')).to_be_visible()
+        page.get_by_role('slider').press('End')
+        expect(page.get_by_role('button', name='Next step')).to_be_disabled()
     assert page.request.get('/dev/components').status == 404
     assert page.request.get('/monaco/purify.es.mjs').body() == (WEB / 'node_modules/dompurify/dist/purify.es.mjs').read_bytes()
     page.goto('/exercises/quiet-spell')
@@ -92,7 +100,7 @@ if __name__ == '__main__':
     with TemporaryDirectory() as tmp, service(command, WEB, port, Path(tmp) / 'production.log', env), sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
         print('Total static JS bytes', sum(p.stat().st_size for p in (WEB / '.next/static').rglob('*.js')))
-        for path in ('/dashboard', '/learn/binary-search'):
+        for path in ('/dashboard', '/learn/binary-search', '/learn/functions', '/learn/sorting'):
             measure(browser, origin, path)
         smoke(browser, origin)
         browser.close()

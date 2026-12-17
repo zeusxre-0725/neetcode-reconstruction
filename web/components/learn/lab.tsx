@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { usePlayback } from './use-playback';
+import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import type { Block } from '@/lib/learn/content';
 import { parseList, trace, type Activity, type Frame } from '@/lib/learn/simulation';
@@ -98,9 +99,6 @@ function Stepper({ initial }: { initial: Model }) {
     const input = field(initial);
     const [list, setList] = useState('values' in initial ? initial.values.join(', ') : '');
     const [scalar, setScalar] = useState(String(input?.[1] ?? ''));
-    const [step, setStep] = useState(0);
-    const [playing, play] = useState(false);
-    const [speed, setSpeed] = useState(1);
     let model: Model = initial, frames: Frame[] = [], error = '';
     try {
         model = configure(initial, list, scalar);
@@ -109,19 +107,7 @@ function Stepper({ initial }: { initial: Model }) {
         error = e instanceof Error ? e.message : 'Check your inputs.';
     }
     const end = frames.length - 1;
-    useEffect(() => {
-        if (!playing || step >= end) return;
-        const timer = window.setTimeout(() => {
-            setStep(step + 1);
-            if (step + 1 === end) play(false);
-        }, 1600 / speed);
-        return () => window.clearTimeout(timer);
-    }, [playing, step, end, speed]);
-
-    function go(index: number) {
-        play(false);
-        setStep(index);
-    }
+    const { step, playing, play, speed, setSpeed, go } = usePlayback(end);
     return <>
         <div className="lab-inputs">
             {'values' in initial && <label>Array values

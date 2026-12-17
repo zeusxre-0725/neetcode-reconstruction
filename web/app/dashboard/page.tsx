@@ -1,5 +1,6 @@
+import { labOutline } from '@/lib/learn/labs';
 import { Suspense } from 'react';
-import { LearningLink } from '@/components/learn/progress';
+import { LearningLink, LabLink } from '@/components/learn/progress';
 import { foundations, outline } from '@/lib/learn/foundations';
 import Link from 'next/link';
 import { Compass } from 'lucide-react';
@@ -27,6 +28,7 @@ export default function DashboardPage() {
             <Link className="button" href="/explore"><Compass size={16} aria-hidden="true" /> Explore domains</Link>
         } />
         <LearningLink course={outline} title={foundations.title} />
+        <LabLink course={labOutline} />
         <Suspense fallback={<LoadingState skeleton>Loading practice…</LoadingState>}>
             <PracticeOverview />
         </Suspense>
