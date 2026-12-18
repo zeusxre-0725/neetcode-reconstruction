@@ -77,3 +77,12 @@
   .learning-link > svg { display: none; }
   .learning-link .button { width: 100%; }
 }
+.practice-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1.5rem;
+  margin: .75rem 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.practice-shortcuts a { padding-block: .6rem; }

@@ -81,7 +81,11 @@ def smoke(browser, origin):
     expect(page.get_by_role('heading', name='Workspace unavailable')).to_be_visible()
     page.get_by_role('link', name='Open lessons').click()
     expect(page.locator('.lesson-list a')).to_have_count(8)
-    for path in ('/learn/missing', '/learn/not-a-lesson', '/learn/variables/missing'):
+    for path in ('/learn/review', '/learn/assessments/labs', '/learn/assessments/foundations'):
+        assert page.goto(path).status == 200
+        expect(page.get_by_text('Practice is available in memory.', exact=False)).to_be_visible()
+        expect(page.locator('.fixture-banner')).to_have_count(0)
+    for path in ('/learn/assessments/missing', '/learn/missing', '/learn/not-a-lesson', '/learn/variables/missing'):
         response = page.goto(path)
         print(path, response.status, flush=True)
         assert response.status == 404

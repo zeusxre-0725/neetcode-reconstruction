@@ -4,7 +4,14 @@ import { useState } from 'react';
 import { isCorrect, type Prediction } from '@/lib/learn/content';
 import { Button, Input, Feedback } from '../ui';
 
-export function PredictionCard({ question, title = 'Predict the outcome' }: { question: Prediction; title?: string }) {
+import { useEvidence } from './evidence';
+
+export function PredictionCard(props: { id: string; question: Prediction; title?: string }) {
+    return <PredictionForm key={useEvidence().owner} {...props} />;
+}
+
+function PredictionForm({ id, question, title = 'Predict the outcome' }: { id: string; question: Prediction; title?: string }) {
+    const { record, ready } = useEvidence();
     const [answer, setAnswer] = useState('');
     const [submitted, submit] = useState(false);
     const correct = isCorrect(question, answer);
@@ -12,7 +19,7 @@ export function PredictionCard({ question, title = 'Predict the outcome' }: { qu
         setAnswer(value);
         submit(false);
     }
-    return <form className="prediction" onSubmit={event => { event.preventDefault(); submit(true); }}>
+    return <form id={id} className="prediction" onSubmit={event => { event.preventDefault(); if (!submitted && ready) { submit(true); record(id, correct); } }}>
         <fieldset>
             <legend>{title}</legend>
             <p>{question.prompt}</p>
@@ -24,7 +31,7 @@ export function PredictionCard({ question, title = 'Predict the outcome' }: { qu
                         <input type="radio" name="prediction" required checked={answer === option} onChange={() => change(option)} />
                         {option}
                     </label>)}
-                <Button type="submit">Check prediction</Button>
+                <Button type="submit" disabled={!ready}>Check prediction</Button>
                 {submitted && <Button type="button" onClick={() => change('')}>Try again</Button>}
             </div>
         </fieldset>

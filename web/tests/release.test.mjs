@@ -11,7 +11,7 @@ import { ApiError, errorMessage } from '../lib/api.ts';
 test('every published lesson has one explicit route and a transfer task', () => {
     const root = new URL('../app/learn/', import.meta.url);
     const routes = readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
-    assert.deepEqual(routes.sort(), [...foundations.lessons, ...labs].map(l => l.slug).concat('labs').sort());
+    assert.deepEqual(routes.sort(), [...foundations.lessons, ...labs].map(l => l.slug).concat('labs', 'review', 'assessments').sort());
     for (const lab of labs) {
         const entry = readFileSync(new URL(lab.slug + '/page.tsx', root), 'utf8');
         assert.ok(entry.includes("labPage('" + lab.slug + "')"));

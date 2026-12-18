@@ -16,7 +16,7 @@ export const labOutline = {
     lessons: labs.map(({ slug, title }) => ({ id: slug, slug, title })),
 };
 
-// Stable authoring references only. No events, answers or scores are collected.
+// Stable authoring references. The practice catalog reuses the IDs of submitted checks.
 export function evidence(lesson: LabLesson) {
     return [
         { id: lesson.slug + '-trace', category: 'observation' },
