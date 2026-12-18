@@ -5,6 +5,8 @@ import { outline } from '@/lib/learn/foundations';
 import { LocalProgress } from '@/components/learn/progress';
 import { Studio } from '@/components/learn/studio';
 import { PredictionCard } from '@/components/learn/prediction';
+import { Practice } from '@/components/learn/activity';
+import { practice as activities } from '@/lib/learn/activities/catalog';
 import { Construction } from '@/components/learn/construction';
 import './studio.css';
 
@@ -35,9 +37,10 @@ export function labPage(slug: string) {
                 <div className="lesson-body">
                     <details><summary>Look closer at this model</summary><p>{lesson.detail}</p></details>
                     <h2>Test your reasoning</h2>
-                    <PredictionCard question={lesson.questions[0]} title="Make a prediction" />
-                    <PredictionCard question={lesson.questions[1]} title="Check your mental model" />
-                    {lesson.construction && <Construction block={lesson.construction} />}
+                    <PredictionCard id={slug + '-predict'} question={lesson.questions[0]} title="Make a prediction" />
+                    <PredictionCard id={slug + '-reason'} question={lesson.questions[1]} title="Check your mental model" />
+                    {lesson.construction && <Construction id={slug + '-build'} block={lesson.construction} />}
+                    <Practice items={activities.filter(a => a.concept === slug)} />
                     <section className="apply-task">
                         <h2>Apply it</h2><p>{lesson.task}</p>
                         <details><summary>Check your reasoning</summary><p>{lesson.check}</p></details>

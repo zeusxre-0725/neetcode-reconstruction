@@ -15,6 +15,10 @@ export default function Labs() {
             <p>Follow a return value through nested calls, watch two names change the same list,
                 then compare three sorts on identical data. Pause anywhere to explain what changed.</p>
             <div className="meta">7 interactive labs · {minutes.reduce((a, b) => a + b)} min estimated · Familiarity with variables, loops and arrays recommended</div>
+            <div className="task-actions">
+                <Link className="button" prefetch={false} href="/learn/assessments/labs">Practice assessment</Link>
+                <Link prefetch={false} href="/learn/review">Learning review</Link>
+            </div>
         </header>
         <ModuleOverview course={labOutline} minutes={minutes} />
     </>;

@@ -1,5 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { Practice } from '@/components/learn/activity';
+import { practice as activities } from '@/lib/learn/activities/catalog';
 import { Construction } from '@/components/learn/construction';
 import { ArrowLeft, ArrowRight, Code2 } from 'lucide-react';
 import { foundations as course, outline } from '@/lib/learn/foundations';
@@ -21,12 +23,12 @@ async function PracticeLink({ reference }: { reference: keyof typeof practice })
     </Link>;
 }
 
-function LessonBlock({ block }: { block: Block }) {
+function LessonBlock({ block, id }: { id: string; block: Block }) {
     switch (block.type) {
         case 'concept': return <p>{block.text}</p>;
-        case 'predict': return <PredictionCard question={block.question} />;
+        case 'predict': return <PredictionCard id={id + '-predict'} question={block.question} />;
         case 'lab': return <Lab block={block} />;
-        case 'construct': return <Construction block={block} />;
+        case 'construct': return <Construction id={id + '-build'} block={block} />;
         case 'apply': return <section className="apply-task">
             <h2>Apply it</h2><p>{block.task}</p>
             <details><summary>Check your reasoning</summary><p>{block.check}</p></details>
@@ -63,7 +65,8 @@ function Reader({ index, lesson }: { index: number; lesson: Lesson }) {
                     : <p>No prior coding required.</p>}
             </aside>
             <div className="lesson-body">
-                {lesson.blocks.map((block, i) => <LessonBlock key={i} block={block} />)}
+                {lesson.blocks.map((block, i) => <LessonBlock key={i} id={lesson.id} block={block} />)}
+                <Practice items={activities.filter(a => a.concept === lesson.id)} />
                 {lesson.practice && <Suspense fallback={<p role="status">Checking practice availability…</p>}>
                     <PracticeLink reference={lesson.practice} />
                 </Suspense>}
