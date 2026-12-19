@@ -4,11 +4,12 @@ from copy import deepcopy
 import json
 import subprocess
 import sys
+import traceback
 
 import psycopg
 import pytest
 
-from publisher import prepare_manifest
+from publisher import ManifestError, PublicationError, prepare_manifest
 
 
 BASE = "/api/v1"
@@ -83,10 +84,12 @@ def test_metadata_conflicts_are_atomic(db, manifest, dispatch, conflict):
 
 def test_late_pointer_failure_rolls_back_entire_publication(db, client, dispatch):
     db.execute("""
+        CREATE SEQUENCE catalog.pointer_probe;
         CREATE FUNCTION catalog.fail_at_pointer() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
             IF EXISTS (SELECT FROM judge_private.test_case WHERE revision_id=NEW.published_revision_id)
                AND EXISTS (SELECT FROM catalog.track_problem WHERE problem_id=NEW.id) THEN
+                PERFORM nextval('catalog.pointer_probe');
                 RAISE EXCEPTION 'deliberate failure after publication writes';
             END IF;
             RETURN NEW;
@@ -95,8 +98,10 @@ def test_late_pointer_failure_rolls_back_entire_publication(db, client, dispatch
             FOR EACH ROW EXECUTE FUNCTION catalog.fail_at_pointer();
     """)
     before = snapshot(db)
-    with pytest.raises(DB_ERROR, match="deliberate failure after publication writes"):
+    with pytest.raises(DB_ERROR):
         db.publish(dispatch)
+    # A sequence advance survives transaction rollback even when diagnostics are redacted.
+    assert db.scalar("SELECT is_called FROM catalog.pointer_probe")
     assert snapshot(db) == before
     assert client.get(BASE + "/problems/dispatch-order").status_code == 404
     db.execute("DROP TRIGGER z_fail ON catalog.problem")
@@ -113,6 +118,11 @@ def test_revision_history_and_withdrawn_replay_ignore_later_metadata(db, client,
     db.publish(revised)
     current = client.get(path).json()
     assert current["id"] == original["id"] and current["revisionId"] != original["revisionId"]
+    assert current["slug"] == original["slug"] == "dispatch-order"
+    with pytest.raises(ManifestError, match="reference"):
+        db.publish(dict(revised, slug="renamed-order", version=4))
+    assert client.get(path).json() == current
+    assert client.get(BASE + "/problems/renamed-order").status_code == 404
     assert client.get(BASE + "/problems/quiet-spell").json() == quiet
     assert db.scalar(f"""SELECT count(*) FROM judge_private.test_case
                         WHERE revision_id='{original["revisionId"]}'""") == len(dispatch["private_cases"])
@@ -188,20 +198,29 @@ def test_simultaneous_independent_and_conflicting_publication(db, manifest, disp
     assert db.scalar("SELECT count(*) FROM catalog_read.problems") == 2
 
 
-def test_cli_database_failure_redacted(db, dispatch, tmp_path):
+def test_library_and_cli_database_failure_redacted(db, dispatch, tmp_path):
     if not db.multi_session:
         pytest.skip("Requires a PostgreSQL connection")
     db.execute("""CREATE FUNCTION catalog.fail_case() RETURNS trigger LANGUAGE plpgsql AS $$
-        BEGIN RAISE EXCEPTION 'sensitive diagnostic canary'; END $$;
+        BEGIN RAISE EXCEPTION 'sensitive diagnostic canary'
+            USING DETAIL='fixture-detail-canary', HINT='fixture-hint-canary'; END $$;
         CREATE TRIGGER reject_case BEFORE INSERT ON judge_private.test_case
             FOR EACH ROW EXECUTE FUNCTION catalog.fail_case()""")
+    before = snapshot(db)
+    with pytest.raises(PublicationError, match="database publication failed") as failure:
+        db.publish(dispatch)
+    assert failure.value.__context__ is None
+    assert failure.value.__cause__ is None
+    diagnostic = "".join(traceback.format_exception(failure.value))
+    assert snapshot(db) == before
     path = tmp_path / "dispatch.json"
     path.write_text(json.dumps(dispatch))
     result = subprocess.run([sys.executable, "-B", "-m", "publisher", str(path)],
                             env={"PUBLISH_DATABASE_URL": db.dsn}, capture_output=True, text=True)
     assert result.returncode == 1 and "Publication failed" in result.stderr
-    for marker in ("sensitive", "-61", "events", db.dsn):
-        assert marker not in result.stdout + result.stderr
+    for marker in ("sensitive", "fixture-detail-canary", "fixture-hint-canary", "-61", "events", db.dsn):
+        assert marker not in diagnostic + result.stdout + result.stderr
+    assert snapshot(db) == before
 
 
 def test_verify_with_dsn_is_read_only_and_default_cli_replays_quiet_spell(db):

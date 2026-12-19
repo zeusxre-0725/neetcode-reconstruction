@@ -211,11 +211,39 @@ def test_dispatch_drafts_claims_and_credit_are_isolated(client, accounts, db, di
     assert client.get(draft.format(order["revisionId"])).status_code == 404
 
 
+@pytest.mark.parametrize("mode", ["sample", "submit"])
+def test_dispatch_protocol_two_claim_preserves_revision(client, accounts, db, dispatch, mode):
+    """Seed a synthetic pinned job without changing admission or starting a worker."""
+    db.publish(dispatch)
+    order = client.get(BASE + "/problems/dispatch-order").json()
+    selected = [order["examples"][2], order["examples"][0]] if mode == "sample" else []
+    image = "test@sha256:" + "b" * 64
+    job = uuid4()
+    db.execute(sql.SQL("""
+        BEGIN;
+        INSERT INTO learner.execution
+            (id,account_id,problem_id,problem_slug,revision_id,language,mode,request_key,request_hash,image,protocol)
+        SELECT {},{},id,slug,revision_id,'python',{},gen_random_uuid(),'synthetic',{},2
+            FROM catalog_read.problems WHERE slug='dispatch-order';
+        INSERT INTO learner.execution_payload VALUES ({},'pass',{}::uuid[]);
+        COMMIT;
+    """).format(sql.Literal(job), sql.Literal(accounts[0][0]), sql.Literal(mode), sql.Literal(image),
+                sql.Literal(job), sql.Literal([UUID(case["id"]) for case in selected])).as_string())
+    db.publish(dict(dispatch, version=2, private_cases=dispatch["private_cases"][:-1]))
+    assert db.scalar("SELECT protocol FROM judge.admission") == 1
+    assert db.scalar(f"SELECT count(*) FROM judge.claim('{image}')") == 0
+    claim = db.scalar(f"SELECT to_jsonb(c) FROM judge.claim('{image}',2) c")
+    assert claim["id"] == str(job) and claim["mode"] == mode
+    expected = selected if mode == "sample" else dispatch["examples"] + dispatch["private_cases"]
+    assert claim["fixtures"] == expected
+
+
 def test_runtime_roles_cannot_publish_or_read_private_tables(accounts, db):
     for role in ("catalog_reader", "learner_app", "judge_worker"):
         assert db.scalar(f"""
             SELECT NOT has_schema_privilege('{role}', 'judge_private', 'USAGE')
                AND NOT has_table_privilege('{role}', 'judge_private.test_case', 'SELECT,INSERT,UPDATE,DELETE')
                AND NOT has_table_privilege('{role}', 'catalog.problem', 'INSERT,UPDATE,DELETE')
+               AND NOT has_column_privilege('{role}', 'catalog.problem', 'slug', 'UPDATE')
                AND NOT has_function_privilege('{role}', 'catalog.publish_revision(uuid)', 'EXECUTE')
         """)

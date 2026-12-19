@@ -52,12 +52,54 @@ def test_reject_invalid_common_fields(manifest, key, value):
 
 
 def test_in_memory_manifest_budget(manifest):
-    manifest["private_cases"] = [
-        {"input": {"readings": [1000000] * 1000, "threshold": n}, "expected": 0}
-        for n in range(64)
-    ]
+    # Quotes double in serialized JSON. Keep all field and fixture counts valid.
+    manifest.update(statement_md='"' * 32768, editorial_md='"' * 32768,
+                    hints=['"' * 2048] * 16, starters={"python": "#" + '"' * 32767})
     with pytest.raises(ManifestError, match="256 KiB"):
         prepare_manifest(manifest)
+
+
+@pytest.mark.parametrize("source", [
+    "return 1", "break", "continue", "yield 1", "await work()",
+    "def duplicate(x, x): pass", "def scope():\n    nonlocal missing",
+])
+def test_starter_must_compile_as_a_module(manifest, source):
+    manifest["starters"]["python"] = source + "  # starter-canary"
+    with pytest.raises(ManifestError, match="invalid Python starter") as exc:
+        prepare_manifest(manifest)
+    assert "starter-canary" not in str(exc.value)
+
+
+def test_starter_byte_limit_and_no_execution(manifest):
+    source = "raise AssertionError('must never run')\n#"
+    source += "é" * ((32768 - len(source)) // 2)
+    source += " " * (32768 - len(source.encode()))
+    manifest["starters"]["python"] = source
+    prepare_manifest(manifest)
+    manifest["starters"]["python"] += "x"
+    with pytest.raises(ManifestError, match="32768 bytes"):
+        prepare_manifest(manifest)
+
+
+@pytest.mark.parametrize("public", [1, 4, 8])
+def test_combined_submission_budget(manifest, public):
+    cases = [{"input": {"readings": [n], "threshold": 0}, "expected": 0} for n in range(1, 11)]
+    manifest.update(examples=cases[:public], private_cases=cases[public:9])
+    prepare_manifest(manifest)
+    manifest["private_cases"].append(cases[9])
+    with pytest.raises(ManifestError, match="9 combined"):
+        prepare_manifest(manifest)
+
+
+def test_dispatch_over_budget_rejected_before_reference(dispatch, monkeypatch):
+    from publisher import registry
+
+    spec = registry.EXERCISES["dispatch-order"]
+    guarded = replace(spec, reference_output=lambda _: pytest.fail("over-budget suite reached reference"))
+    monkeypatch.setattr(registry, "EXERCISES", registry.build_registry(guarded))
+    dispatch["examples"].append({"input": {"events": [13]}, "expected": {"stack": [], "queue": []}})
+    with pytest.raises(ManifestError, match="9 combined"):
+        prepare_manifest(dispatch)
 
 
 @pytest.mark.parametrize("suite,limit", [("examples", 10), ("private_cases", 64)])

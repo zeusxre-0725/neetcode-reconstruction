@@ -1,6 +1,5 @@
 """Read and verify authored data without loading code named by a manifest."""
 
-import ast
 import json
 import warnings
 from pathlib import Path
@@ -11,6 +10,8 @@ from .validation import ManifestError, bounded_text, decode_json, fields, intege
 
 DEFAULT_MANIFEST = Path(__file__).with_name("quiet-spell.json")
 MAX_BYTES = 256 * 1024
+# Temporary authoring ceiling for the sequential 30-second job (see README).
+MAX_COMBINED_CASES = 9
 ROOT_FIELDS = {
     "slug", "version", "title", "difficulty", "track", "topic", "position",
     "statement_md", "hints", "editorial_md", "provenance", "reference",
@@ -26,9 +27,7 @@ def load_manifest(path=DEFAULT_MANIFEST):
     return decode_json(raw)
 
 
-def validate_cases(cases, label, limit, exercise, seen):
-    if not isinstance(cases, list) or not 1 <= len(cases) <= limit:
-        raise ManifestError(f"{label} must contain between 1 and {limit} cases")
+def validate_cases(cases, label, exercise, seen):
     for position, case in enumerate(cases, start=1):
         case_label = f"{label} case {position}"
         fields(case, {"input", "expected"}, case_label)
@@ -83,13 +82,22 @@ def validate_manifest(data):
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)
-            ast.parse(source)
-    except (SyntaxError, ValueError, RecursionError):
+            warnings.simplefilter("ignore", DeprecationWarning)
+            # Compile as a standalone module and discard the code object.
+            compile(source, "<starter>", "exec", dont_inherit=True)
+    except (SyntaxError, ValueError, RecursionError, OverflowError):
         raise ManifestError("invalid Python starter syntax") from None
 
+    for label, limit in (("examples", 10), ("private_cases", 64)):
+        suite = data[label]
+        if not isinstance(suite, list) or not 1 <= len(suite) <= limit:
+            raise ManifestError(f"{label} must contain between 1 and {limit} cases")
+    if len(data["examples"]) + len(data["private_cases"]) > MAX_COMBINED_CASES:
+        raise ManifestError(f"submission suite exceeds {MAX_COMBINED_CASES} combined examples and private cases")
+
     seen = set()
-    cases = list(validate_cases(data["examples"], "examples", 10, exercise, seen))
-    cases.extend(validate_cases(data["private_cases"], "private_cases", 64, exercise, seen))
+    cases = list(validate_cases(data["examples"], "examples", exercise, seen))
+    cases.extend(validate_cases(data["private_cases"], "private_cases", exercise, seen))
     # Direct Python callers can supply dictionaries without going through the file loader.
     if len(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > MAX_BYTES:
         raise ManifestError("manifest exceeds 256 KiB")
