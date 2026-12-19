@@ -33,7 +33,14 @@ psql "$PUBLISH_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f migrations/005_execution_p
 
 Migration 005 initially selects Protocol 1 for compatibility. The current worker serves Protocol 2. Follow the [admission and rollback procedure](judge/README.md#queue-compatibility-and-rollout) before expecting new jobs to reach that worker.
 
-Use a protected PostgreSQL password file or equivalent local credential configuration. The publisher needs the owner connection. Replaying an identical manifest preserves IDs, row counts and catalog versions. Changed content requires a newer integer revision. Run `python -m publisher path/to/manifest.json` to verify and publish another supported manifest. The publisher currently supports the built-in Quiet Spell Python reference only.
+The default publisher command still publishes only Quiet Spell. Verify either original exercise locally without database credentials or a worker.
+
+```sh
+python -m publisher --verify
+python -m publisher --verify publisher/dispatch-order.json
+```
+
+For an approved local catalog, a maintainer can publish Dispatch Order separately with `python -m publisher publisher/dispatch-order.json`. Use a protected PostgreSQL password file or equivalent local credential configuration. Keep the owner connection exclusive to maintenance. Identical replay preserves IDs, row counts and catalog versions. Changed content requires a newer integer revision. See the [publisher guide](publisher/README.md) for exercise contracts, trust boundaries and placement rules.
 
 Create a dedicated login once using an administrator. For password authentication, set the password interactively:
 

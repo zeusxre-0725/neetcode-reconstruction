@@ -1,0 +1,33 @@
+{
+  "slug": "dispatch-order",
+  "version": 1,
+  "title": "Dispatch Order",
+  "difficulty": "easy",
+  "track": {"slug": "work-queues", "title": "Work Queues"},
+  "topic": {"slug": "stacks-and-queues", "title": "Stacks and Queues", "position": 1},
+  "position": 1,
+  "statement_md": "A dispatch station wants to compare two ways of choosing the next waiting job. Replay the same event log twice, starting empty each time. The stack policy dispatches the newest waiting job. The queue policy dispatches the oldest waiting job.\n\nRead one JSON object from standard input. Its `events` array contains up to 500 integers between -99 and 99 inclusive. Each nonzero integer is the label of a new job, even when another job has the same label. A zero requests one dispatch. Ignore a request when nothing is waiting.\n\nWrite one JSON object with exactly two arrays, `stack` and `queue`. Each array lists the labels dispatched under that policy in the order they left. Omit jobs still waiting at the end. If no requests succeed, both arrays are empty.",
+  "hints": [
+    "At a zero, which end of each collection holds the job you want?",
+    "Keep one list for newest-first removal and one deque for oldest-first removal. Each successful request removes one job from each."
+  ],
+  "editorial_md": "Append each arriving label to both a list and a deque. The list stores waiting jobs in arrival order, so popping its last item takes the newest. Removing the leftmost item of the deque takes the oldest. Record the removed labels separately.\n\nBoth collections start empty. Each arrival adds one job to both and each successful request removes one from both. Their sizes therefore stay equal even when their contents differ. A single emptiness check is enough to skip a failed request. Equal labels are separate arrivals and need no special treatment.\n\nEach event takes constant amortized time. For n events the total time is O(n) and the storage is O(n).",
+  "provenance": "Original Fieldwork exercise authored for this catalog. The statement, Python starter, explanation and synthetic fixtures use the event convention taught in the Fieldwork stacks and queues lab.",
+  "reference": "dispatch-order",
+  "starters": {
+    "python": "import json\nimport sys\n\n\ndef dispatch_order(events):\n    # Return a dictionary with stack and queue dispatch logs.\n    pass\n\n\nsample = json.load(sys.stdin)\nprint(json.dumps(dispatch_order(sample[\"events\"])))\n"
+  },
+  "examples": [
+    {"input": {"events": []}, "expected": {"stack": [], "queue": []}},
+    {"input": {"events": [5, 3, 0, 8, 0]}, "expected": {"stack": [3, 8], "queue": [5, 3]}},
+    {"input": {"events": [0, -2, 0, 0]}, "expected": {"stack": [-2], "queue": [-2]}},
+    {"input": {"events": [4, 4, 7, 0, 0, 0]}, "expected": {"stack": [7, 4, 4], "queue": [4, 4, 7]}}
+  ],
+  "private_cases": [
+    {"input": {"events": [83, -61, 83]}, "expected": {"stack": [], "queue": []}},
+    {"input": {"events": [0, 0, -73, 0, 0, 41, 0]}, "expected": {"stack": [-73, 41], "queue": [-73, 41]}},
+    {"input": {"events": [-99, 52, 99, 0, 0, 0]}, "expected": {"stack": [99, 52, -99], "queue": [-99, 52, 99]}},
+    {"input": {"events": [67, 16, 67, 0, 0, -55, 0, 0]}, "expected": {"stack": [67, 16, -55, 67], "queue": [67, 16, 67, -55]}},
+    {"input": {"events": [-86, 12, 0, 39, 0, 18]}, "expected": {"stack": [12, 39], "queue": [-86, 12]}}
+  ]
+}

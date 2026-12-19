@@ -16,7 +16,10 @@ def prepare_manifest(manifest):
 
 def publish(connection, manifest):
     """Verify the exercise and commit its complete catalog transition together."""
-    payload = prepare_manifest(manifest)
+    _publish_verified(connection, prepare_manifest(manifest))
+
+
+def _publish_verified(connection, payload):
     body = Path(__file__).with_name("publish.sql").read_text(encoding="utf-8")
     with connection.transaction():
         # Every catalog writer takes this lock. Acquire it before checking for
