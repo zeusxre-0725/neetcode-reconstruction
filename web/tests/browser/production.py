@@ -52,7 +52,7 @@ def smoke(browser, origin):
     for script in (WEB / '.next/static').rglob('*.js'):
         content = script.read_bytes()
         for marker in (b'fieldwork-fixture-csrf', b'Demo Learner', b'x-fieldwork-fixture',
-                       b'private_cases', b'Updated in another fixture tab'):
+                       b'private_cases', b'Implement a FIFO queue', b'Updated in another fixture tab'):
             assert marker not in content, script.name
     page = browser.new_page(base_url=origin)
     for slug in ('variables', 'conditions', 'loops', 'arrays', 'traversal', 'linear-search',
@@ -85,6 +85,18 @@ def smoke(browser, origin):
         assert page.goto(path).status == 200
         expect(page.get_by_text('Practice is available in memory.', exact=False)).to_be_visible()
         expect(page.locator('.fixture-banner')).to_have_count(0)
+    for path in ("/explore/curriculum", "/explore/curriculum/browse?q=fifo", "/explore/curriculum/skill/ds-worklists",
+                 "/explore/curriculum/paths", "/explore/curriculum/projects"):
+        assert page.goto(path).status == 200
+        expect(page.locator(".cm h1")).to_be_visible()
+        expect(page.locator(".fixture-banner")).to_have_count(0)
+    # The shared root loading boundary can flush a 200 before the dynamic skill lookup.
+    missing = page.goto('/explore/curriculum/skill/missing')
+    print('Unknown skill response', missing.status, flush=True)
+    assert missing.status in (200, 404)
+    expect(page.get_by_role('heading', name='Page unavailable')).to_be_visible()
+    expect(page.locator('meta[name=robots][content=noindex]').first).to_be_attached()
+    expect(page.locator('.cm-map, .cm-resources')).to_have_count(0)
     for path in ('/learn/assessments/missing', '/learn/missing', '/learn/not-a-lesson', '/learn/variables/missing'):
         response = page.goto(path)
         print(path, response.status, flush=True)
