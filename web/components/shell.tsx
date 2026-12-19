@@ -56,7 +56,7 @@ export function Shell({ children, initialTheme }: { children: ReactNode; initial
     const links = [
         { href: '/dashboard', title: 'Dashboard', icon: LayoutDashboard, active: path === '/dashboard' },
         { href: '/learn', title: 'Learn', icon: BookOpen, active: path === '/learn' || path.startsWith('/learn/') },
-        { href: '/explore', title: 'Explore', icon: Compass, active: path === '/explore' },
+        { href: '/explore', title: 'Explore', icon: Compass, active: path === '/explore' || path.startsWith('/explore/') },
         { href: '/', title: 'Practice library', icon: LibraryBig, active: path === '/' || (!!track && !path.endsWith('/map')) },
         { href: track ? '/tracks/' + track + '/map' : '/roadmaps', title: 'Roadmaps', icon: Route, active: path.endsWith('/map') || path === '/roadmaps' },
         { href: '/me/history', title: 'My history', icon: History, active: path === '/me/history' },

@@ -78,6 +78,7 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
         <PageHeader title="Explore computer science">
             <p>Choose a domain to explore interactive lessons or open a roadmap for topics and exercises.</p>
         </PageHeader>
+        <Link className="action-link" prefetch={false} href="/explore/curriculum">Browse the curriculum and learning paths <ArrowRight size={16} aria-hidden="true" /></Link>
         <Filters context={context} />
         {!page && <Feedback tone="error">
             <strong>Catalog unavailable.</strong> We couldn’t check which tracks are available.{' '}

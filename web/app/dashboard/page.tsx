@@ -30,6 +30,7 @@ export default function DashboardPage() {
         <LearningLink course={outline} title={foundations.title} />
         <LabLink course={labOutline} />
         <nav className="practice-shortcuts" aria-label="Learning activities">
+            <Link prefetch={false} href="/explore/curriculum">Browse the curriculum</Link>
             <Link prefetch={false} href="/learn/review#practice">Practice a concept</Link>
             <Link prefetch={false} href="/learn/review#history">Review previous mistakes</Link>
             <Link prefetch={false} href="/learn/review#modules">Continue a module assessment</Link>

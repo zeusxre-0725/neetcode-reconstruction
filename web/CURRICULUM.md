@@ -65,17 +65,9 @@ The second module lives at `/learn/labs`. Each row below has an explicit `/learn
 
 The lab slug is also its concept ID. The versioned outline, objectives, prerequisites and stable activity IDs from `evidence()` could connect future diagnostic prompts to earlier concepts. Categories distinguish observation, prediction, reasoning, construction and transfer. Observation and open-ended transfer prompts remain authoring references. Submitted checks now feed the local review described below.
 
-### Preliminary domain map
+### Competency map
 
-| Domain | Available now | Planned direction |
-| --- | --- | --- |
-| Programming | Foundations, functions, recursion and references | Language fluency and debugging |
-| Data structures and algorithms | Array, list, stack, queue, search, sorting and growth models | Trees, graphs and algorithm design |
-| Discrete mathematics and theory | — | Logic, proofs, combinatorics and computation |
-| Architecture and operating systems | — | Representation, processor, memory and processes |
-| Networks and databases | — | Protocols, data models, queries and transactions |
-| Software engineering and web | — | Testing, design, collaboration and guided projects |
-| Security and AI | — | Threat models, data, learning and evaluation |
+See [the curriculum architecture and contributor guide](COMPETENCIES.md) for the domain map, graph, lifecycle and learning paths. The [exercise coordination proposal](EXERCISE_MAPPING.md) explains the boundary between lesson practice and graded results.
 
 ## Practice and local assessment
 
