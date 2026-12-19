@@ -1,6 +1,8 @@
 # Implementation roadmap for review
 
-**Current scope: the approved published exercise catalog.** Later slices require a separate approval. The first implementation milestone is slice 1, a read-only published exercise. The first learner-facing milestone is an authenticated, graded attempt with durable progress visible from both entry points.
+**Integration status.** The application includes the published Quiet Spell exercise, learner accounts, revision-specific drafts, execution history, shared solved credit and eight interactive foundations lessons. The Protocol 2 candidate passed independent host and split-machine acceptance with synthetic accounts. Source integration and offline regression cover compatibility with the current application. Review deployment controls, operational recovery and identity at the intended origin before enabling a pilot.
+
+The slices below record the original sequence and acceptance goals. The next content milestone is a second original exercise, including a trusted reference registry and exercise-specific validation. Browser-local lesson marks and accepted coding credit have separate semantics.
 
 ## What to review
 
