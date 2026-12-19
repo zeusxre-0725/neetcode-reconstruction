@@ -145,3 +145,105 @@ def test_oversized_json_rejected_before_decode(client):
                            headers={"Content-Type":"application/json"})
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "source_too_large"
+
+
+def test_dispatch_drafts_claims_and_credit_are_isolated(client, accounts, db, dispatch):
+    """Only synthetic SQL capacity and fixed verdicts in the disposable test DB."""
+    db.publish(dispatch)
+    active, users = accounts
+    quiet = client.get(BASE + "/problems/quiet-spell").json()
+    order = client.get(BASE + "/problems/dispatch-order").json()
+    assert quiet["id"] != order["id"] and quiet["revisionId"] != order["revisionId"]
+    draft = BASE + "/me/drafts/{}/python"
+    for problem in (quiet, order):
+        saved = client.put(draft.format(problem["revisionId"]), headers={"If-None-Match": "*"},
+                           json={"source": problem["slug"]})
+        assert saved.status_code == 201
+
+    def enqueue(problem, mode, **fields):
+        payload = dict(revisionId=problem["revisionId"], language="python", source="pass", mode=mode, **fields)
+        return client.post(BASE + "/executions", headers={"Idempotency-Key": str(uuid4())}, json=payload)
+
+    for problem, other in ((order, quiet), (quiet, order)):
+        wrong = enqueue(problem, "sample", sampleCaseIds=[other["examples"][0]["id"]])
+        assert wrong.status_code == 422
+        assert enqueue(problem, "submit").status_code == 503
+    assert db.scalar("SELECT count(*) FROM learner.execution") == 0
+
+    image = "test@sha256:" + "a" * 64
+    db.execute(f"SELECT judge.heartbeat(gen_random_uuid(),'{image}')")
+
+    def finish(job, outcome, expected_cases):
+        # Verify the complete ordered payload before supplying a synthetic verdict.
+        claim = db.scalar(f"SELECT to_jsonb(c) FROM judge.claim('{image}') c")
+        assert claim["id"] == job and claim["fixtures"] == expected_cases
+        assert db.scalar(f"SELECT judge.finish('{UUID(job)}','{UUID(claim['token'])}','{outcome}',NULL)")
+
+    selected = [order["examples"][2], order["examples"][0]]
+    sample = enqueue(order, "sample", sampleCaseIds=[case["id"] for case in selected])
+    assert sample.status_code == 202
+    finish(sample.json()["id"], "sample_passed", selected)
+    progress = BASE + "/me/tracks/work-queues/progress"
+    assert client.get(progress).json()["solved"] == 0
+
+    submit = enqueue(order, "submit")
+    assert submit.status_code == 202
+    db.publish(dict(dispatch, version=2, private_cases=dispatch["private_cases"][:-1]))
+    job = submit.json()["id"]
+    finish(job, "accepted", dispatch["examples"] + dispatch["private_cases"])
+    detail = client.get(BASE + "/executions/" + job).json()
+    assert detail["verdict"] == "accepted" and "cases" not in detail
+    assert enqueue(order, "submit").status_code == 409
+    current = client.get(BASE + "/problems/dispatch-order").json()
+    assert client.get(draft.format(current["revisionId"])).status_code == 404
+    for problem in (quiet, order):
+        assert client.get(draft.format(problem["revisionId"])).json()["source"] == problem["slug"]
+    history = BASE + "/me/executions"
+    assert client.get(history, params={"problemId": quiet["id"]}).json()["items"] == []
+    rows = client.get(history, params={"problemId": order["id"]}).json()["items"]
+    assert len(rows) == 2 and all(row["revisionId"] == order["revisionId"] for row in rows)
+    solved = client.get(progress).json()
+    assert solved["total"] == solved["solved"] == 1
+    assert solved["items"][0]["problemId"] == order["id"]
+    assert client.get(BASE + "/me/tracks/sensor-basics/progress").json()["solved"] == 0
+    active[0] = users[1]
+    assert client.get(progress).json()["solved"] == 0
+    assert client.get(draft.format(order["revisionId"])).status_code == 404
+
+
+@pytest.mark.parametrize("mode", ["sample", "submit"])
+def test_dispatch_protocol_two_claim_preserves_revision(client, accounts, db, dispatch, mode):
+    """Seed a synthetic pinned job without changing admission or starting a worker."""
+    db.publish(dispatch)
+    order = client.get(BASE + "/problems/dispatch-order").json()
+    selected = [order["examples"][2], order["examples"][0]] if mode == "sample" else []
+    image = "test@sha256:" + "b" * 64
+    job = uuid4()
+    db.execute(sql.SQL("""
+        BEGIN;
+        INSERT INTO learner.execution
+            (id,account_id,problem_id,problem_slug,revision_id,language,mode,request_key,request_hash,image,protocol)
+        SELECT {},{},id,slug,revision_id,'python',{},gen_random_uuid(),'synthetic',{},2
+            FROM catalog_read.problems WHERE slug='dispatch-order';
+        INSERT INTO learner.execution_payload VALUES ({},'pass',{}::uuid[]);
+        COMMIT;
+    """).format(sql.Literal(job), sql.Literal(accounts[0][0]), sql.Literal(mode), sql.Literal(image),
+                sql.Literal(job), sql.Literal([UUID(case["id"]) for case in selected])).as_string())
+    db.publish(dict(dispatch, version=2, private_cases=dispatch["private_cases"][:-1]))
+    assert db.scalar("SELECT protocol FROM judge.admission") == 1
+    assert db.scalar(f"SELECT count(*) FROM judge.claim('{image}')") == 0
+    claim = db.scalar(f"SELECT to_jsonb(c) FROM judge.claim('{image}',2) c")
+    assert claim["id"] == str(job) and claim["mode"] == mode
+    expected = selected if mode == "sample" else dispatch["examples"] + dispatch["private_cases"]
+    assert claim["fixtures"] == expected
+
+
+def test_runtime_roles_cannot_publish_or_read_private_tables(accounts, db):
+    for role in ("catalog_reader", "learner_app", "judge_worker"):
+        assert db.scalar(f"""
+            SELECT NOT has_schema_privilege('{role}', 'judge_private', 'USAGE')
+               AND NOT has_table_privilege('{role}', 'judge_private.test_case', 'SELECT,INSERT,UPDATE,DELETE')
+               AND NOT has_table_privilege('{role}', 'catalog.problem', 'INSERT,UPDATE,DELETE')
+               AND NOT has_column_privilege('{role}', 'catalog.problem', 'slug', 'UPDATE')
+               AND NOT has_function_privilege('{role}', 'catalog.publish_revision(uuid)', 'EXECUTE')
+        """)

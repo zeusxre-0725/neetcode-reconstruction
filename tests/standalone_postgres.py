@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 
 from catalog_api.main import app, snapshot
-from publisher import load_manifest, publish
+from publisher import publish
 
 SOURCE = Path.cwd()
 BIN = Path(subprocess.check_output(["pg_config", "--bindir"], text=True).strip())
@@ -117,12 +117,13 @@ def empty_cluster(tmp_path_factory):
 
 
 @pytest.fixture
-def standalone_db(empty_cluster, tmp_path):
+def standalone_db(empty_cluster, tmp_path, seed_catalog, manifest):
     path = tmp_path / "data"
     shutil.copytree(empty_cluster, path)
     database = Standalone(path)
     database.migrate()
-    database.publish(load_manifest())
+    if seed_catalog:
+        database.publish(manifest)
     return database
 
 

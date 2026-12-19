@@ -23,6 +23,11 @@ def manifest():
     return load_manifest()
 
 
+@pytest.fixture
+def dispatch():
+    return load_manifest(Path(__file__).resolve().parents[1] / "publisher/dispatch-order.json")
+
+
 class Database:
     multi_session = True
 
@@ -52,7 +57,12 @@ class Database:
 
 
 @pytest.fixture
-def db(request, manifest, monkeypatch):
+def seed_catalog():
+    return True
+
+
+@pytest.fixture
+def db(request, manifest, monkeypatch, seed_catalog):
     if os.getenv("CATALOG_STANDALONE"):
         yield request.getfixturevalue("standalone_db")
         return
@@ -67,7 +77,8 @@ def db(request, manifest, monkeypatch):
         try:
             database = Database(make_conninfo(admin, dbname=name))
             database.migrate()
-            database.publish(manifest)
+            if seed_catalog:
+                database.publish(manifest)
             control.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} IN ROLE catalog_reader").format(
                 sql.Identifier(login), sql.Literal(password)))
             monkeypatch.setenv("CATALOG_DATABASE_URL", make_conninfo(admin, dbname=name, user=login, password=password))

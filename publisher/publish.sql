@@ -43,21 +43,47 @@ BEGIN
         SELECT new_revision, position, item->'input', item->'expected'
         FROM jsonb_array_elements(doc->'private_cases') WITH ORDINALITY AS cases(item, position);
 
-    INSERT INTO catalog.track AS t (slug, title, published_at)
+    -- The transaction already owns the writer lock. Exercise authors may
+    -- describe existing curriculum placement, but only editors can change it.
+    INSERT INTO catalog.track(slug, title, published_at)
         VALUES (doc->'track'->>'slug', doc->'track'->>'title', transaction_timestamp())
-        ON CONFLICT (slug) DO UPDATE SET title = excluded.title,
-            published_at = coalesce(t.published_at, excluded.published_at)
-        RETURNING id INTO track_key;
+        ON CONFLICT (slug) DO NOTHING;
+    SELECT id INTO track_key FROM catalog.track
+        WHERE slug = doc->'track'->>'slug' AND title = doc->'track'->>'title'
+          AND published_at IS NOT NULL;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'track metadata or visibility conflict';
+    END IF;
+
     INSERT INTO catalog.topic(slug, title) VALUES (doc->'topic'->>'slug', doc->'topic'->>'title')
-        ON CONFLICT (slug) DO UPDATE SET title = excluded.title RETURNING id INTO topic_key;
-    INSERT INTO catalog.track_topic AS tt (track_id, topic_id, position)
+        ON CONFLICT (slug) DO NOTHING;
+    SELECT id INTO topic_key FROM catalog.topic
+        WHERE slug = doc->'topic'->>'slug' AND title = doc->'topic'->>'title';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'topic metadata conflict';
+    END IF;
+
+    INSERT INTO catalog.track_topic(track_id, topic_id, position)
         VALUES (track_key, topic_key, (doc->'topic'->>'position')::integer)
-        ON CONFLICT (track_id, topic_id) DO UPDATE SET position = excluded.position
-        WHERE tt.position <> excluded.position;
-    INSERT INTO catalog.track_problem AS tp (track_id, problem_id, topic_id, position)
-        VALUES (track_key, owner_id, topic_key, (doc->>'position')::integer)
-        ON CONFLICT (track_id, problem_id) DO UPDATE SET topic_id = excluded.topic_id, position = excluded.position
-        WHERE (tp.topic_id, tp.position) IS DISTINCT FROM (excluded.topic_id, excluded.position);
+        ON CONFLICT (track_id, topic_id) DO NOTHING;
+    IF NOT EXISTS (SELECT FROM catalog.track_topic WHERE track_id = track_key
+                   AND topic_id = topic_key AND position = (doc->'topic'->>'position')::integer) THEN
+        RAISE EXCEPTION 'topic position conflict';
+    END IF;
+
+    -- A staged or previously published problem may already belong to several
+    -- tracks. Never add, move or remove such memberships during revision updates.
+    IF EXISTS (SELECT FROM catalog.track_problem WHERE problem_id = owner_id)
+       OR EXISTS (SELECT FROM catalog.problem_revision WHERE problem_id = owner_id AND published_at IS NOT NULL) THEN
+        IF NOT EXISTS (SELECT FROM catalog.track_problem WHERE problem_id = owner_id
+                       AND track_id = track_key AND topic_id = topic_key
+                       AND position = (doc->>'position')::integer) THEN
+            RAISE EXCEPTION 'exercise placement conflict';
+        END IF;
+    ELSE
+        INSERT INTO catalog.track_problem(track_id, problem_id, topic_id, position)
+            VALUES (track_key, owner_id, topic_key, (doc->>'position')::integer);
+    END IF;
 
     PERFORM catalog.publish_revision(new_revision);
 END

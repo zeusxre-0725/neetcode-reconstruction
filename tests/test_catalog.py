@@ -73,19 +73,24 @@ def test_duplicate_publish_and_revision(client, db, manifest):
     assert client.get(route).json()["catalogVersion"] == version + 1
 
 
-def test_staged_visibility_and_cursor(client, db, manifest):
-    another = deepcopy(manifest)
-    another.update(slug="another", title="Another signal", position=2)
+def test_staged_visibility_and_cursor(client, db, manifest, dispatch, monkeypatch):
+    from dataclasses import replace
+    from publisher import registry
+
+    # This three-row cursor scenario needs one additional identity only in this test.
+    spec = replace(registry.EXERCISES["quiet-spell"], slug="staged", reference_id="staged")
+    monkeypatch.setattr(registry, "EXERCISES", registry.build_registry(*registry.EXERCISES.values(), spec))
+    another = dict(dispatch, track=manifest["track"], topic=manifest["topic"], position=2)
     db.publish(another)
     route = f"{BASE}/tracks/sensor-basics"
     listed = route + "/problems"
     response = client.get(listed, params={"limit": 1})
     cursor = response.json()["nextCursor"]
     assert cursor
-    assert client.get(listed, params={"limit": 1, "cursor": cursor}).json()["items"][0]["slug"] == "another"
+    assert client.get(listed, params={"limit": 1, "cursor": cursor}).json()["items"][0]["slug"] == "dispatch-order"
     assert client.get(listed, params={"cursor": cursor, "q": "another"}).status_code == 400
     assert client.get(listed, params={"cursor": "tampered"}).status_code == 400
-    assert client.get(listed, params={"q":"ANOTHER"}).json()["items"][0]["slug"] == "another"
+    assert client.get(listed, params={"q":"DISPATCH"}).json()["items"][0]["slug"] == "dispatch-order"
     db.stage("staged", 3)
     for suffix in ("", "/editorial"):
         assert client.get(f"{BASE}/problems/staged{suffix}").status_code == 404
@@ -93,7 +98,7 @@ def test_staged_visibility_and_cursor(client, db, manifest):
     assert client.get(f"{BASE}/tracks").json()["items"][0]["problemCount"] == 2
     assert len(client.get(listed).json()["items"]) == 2
     staged = deepcopy(manifest)
-    staged.update(slug="staged", position=3)
+    staged.update(slug="staged", reference="staged", position=3)
     db.publish(staged)
     assert client.get(f"{BASE}/problems/staged").status_code == 200
     assert client.get(route).json()["topics"][0]["problemCount"] == 3
@@ -113,13 +118,12 @@ def test_filtering_and_cache(client):
 
 
 @pytest.mark.parametrize("field", ["examples", "private_cases"])
-def test_missing_fixture_rolls_back(client, db, manifest, field):
-    changed = deepcopy(manifest)
-    changed.update(slug="incomplete", position=2)
+def test_missing_fixture_rejected_before_insert(client, db, dispatch, field):
+    changed = deepcopy(dispatch)
     changed[field] = []
     with pytest.raises(ValueError, match="must contain"):
         db.publish(changed)
-    assert client.get(f"{BASE}/problems/incomplete").status_code == 404
+    assert client.get(f"{BASE}/problems/dispatch-order").status_code == 404
     assert db.scalar("SELECT count(*) FROM catalog.problem") == 1
 
 
@@ -131,11 +135,10 @@ def test_reference_mismatch(db, manifest):
     assert db.scalar("SELECT count(*) FROM catalog.problem_revision") == 1
 
 
-def test_concurrent_publication(db, manifest, client):
+def test_concurrent_publication(db, manifest, dispatch, client):
     if not db.multi_session:
         pytest.skip("Requires two concurrent PostgreSQL sessions")
-    changed = deepcopy(manifest)
-    changed.update(slug="concurrent", position=2)
+    changed = dict(dispatch, track=manifest["track"], topic=manifest["topic"], position=2)
     version = client.get(f"{BASE}/tracks/sensor-basics").json()["catalogVersion"]
     with ThreadPoolExecutor(max_workers=2) as workers:
         list(workers.map(db.publish, [changed, changed]))
