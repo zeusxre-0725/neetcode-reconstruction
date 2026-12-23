@@ -82,10 +82,52 @@ def assessment(browser):
         assert not calls, calls
 
 
+def paths(browser):
+    route = '/explore/curriculum/paths?path=backend'
+    with visit(browser, 'mobile') as page:
+        calls = guard(page)
+        page.goto(route)
+        resume = page.locator('main .cm-resume')
+        expect(resume).to_contain_text('0 of 2')
+        resume.locator('a').tap()
+        button(page, 'Mark lesson complete').tap()
+        expect(button(page, 'Completed · Undo')).to_be_visible()
+        path = page.get_by_role('navigation', name='Learning path')
+        expect(path).to_contain_text('1 planned step')
+        expect(path.locator('a')).to_have_attribute('href', '/learn/functions?path=backend')
+        path.locator('a').tap()
+        expect(page.locator('main .studio')).to_be_visible()
+        expect(path).to_contain_text('last available')
+        back = page.locator('main .lesson-shortcuts a[href$="#step-prog-functions"]')
+        back.tap()
+        expect(page.locator('main #step-prog-functions')).to_be_in_viewport()
+        expect(resume).to_contain_text('1 of 2')
+        expect(resume.locator('a')).to_have_attribute('href', '/learn/functions?path=backend')
+        resume.locator('a').tap()
+        button(page, 'Mark lesson complete').tap()
+        expect(button(page, 'Completed · Undo')).to_be_visible()
+        link(path, 'Review path →').tap()
+        expect(resume).to_contain_text('All available lessons and labs are marked')
+        assert state(page) is None
+        page.route('**/api/v1/session', lambda r: r.fulfill(json={'user': {'id': 'other', 'displayName': 'Fixture'}}))
+        page.reload()
+        expect(resume).to_contain_text('0 of 2')
+        assert not calls, calls
+    with visit(browser) as page:
+        page.add_init_script("Storage.prototype.getItem = () => {throw Error('unavailable')}")
+        page.goto(route)
+        expect(page.locator('main #path')).to_contain_text('Local marks are unavailable')
+        page.locator('main #step-prog-functions a.action-link').press('Enter')
+        expect(page.locator('main .study-check')).to_contain_text('In memory only')
+        page.goto('/learn/functions?path=beginner')
+        expect(page.locator('main #model')).to_be_visible()
+        expect(page.locator('main .study-path')).to_have_count(0)
+
+
 def layout(browser):
     for scheme in ('light', 'dark'):
         with visit(browser, color_scheme=scheme) as page:
-            for slug in ('variables', 'binary-search', 'stacks-queues'):
+            for slug in ('variables?path=backend', 'binary-search?path=beginner', 'stacks-queues?path=data-structures-algorithms'):
                 task(page, slug)
                 if args.axe:
                     page.add_script_tag(path=args.axe)
@@ -112,7 +154,7 @@ if __name__ == '__main__':
     expect.set_options(timeout=15000)
     with TemporaryDirectory() as tmp, sync_playwright() as pw, fixture('guest', Path(tmp)):
         browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
-        for check in (shortcuts, suggestions, assessment, layout):
+        for check in (shortcuts, suggestions, assessment, paths, layout):
             check(browser)
             print('PASS', check.__name__, flush=True)
         browser.close()

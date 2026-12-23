@@ -1,5 +1,5 @@
 import { lessonGuide } from '@/lib/learn/curriculum/journey';
-import { LessonShortcuts, NextSteps } from './guide';
+import { LessonShortcuts, NextSteps, type ReaderProps } from './guide';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { Practice } from '@/components/learn/activity';
@@ -46,12 +46,12 @@ export function lessonPage(slug: string) {
     const lesson: Lesson = course.lessons[index];
     return {
         metadata: { title: lesson.title + ' · Fieldwork' },
-        Page: () => <Reader index={index} lesson={lesson} />,
+        Page: async ({ searchParams }: ReaderProps) => <Reader index={index} lesson={lesson} path={(await searchParams).path} />,
     };
 }
 
-function Reader({ index, lesson }: { index: number; lesson: Lesson }) {
-    const guide = lessonGuide(lesson.id);
+function Reader({ index, lesson, path }: { index: number; lesson: Lesson; path?: string | string[] }) {
+    const guide = lessonGuide(lesson.id, path);
     const previous = course.lessons[index - 1], next = course.lessons[index + 1];
     const prerequisite = course.lessons.find(item => item.id === lesson.prerequisite);
     return <div key={lesson.id}>

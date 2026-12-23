@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, Check, RotateCcw } from 'lucide-react';
 import { useSession } from '../session';
 import { Button, ProgressMeter } from '../ui';
+import type { PathReader } from '@/lib/learn/curriculum/journey';
 import { readProgress, resume, type Outline, type Progress } from '@/lib/learn/progress';
 
 async function storageKey(course: Outline, owner: string) {
@@ -155,4 +156,27 @@ function LessonList({ course, minutes, completed }: { course: Outline; minutes: 
             </li>;
         })}
     </ol>;
+}
+
+export function PathResume({ foundations, labs, readers }: {
+    foundations: Outline; labs: Outline;
+    readers: PathReader[];
+}) {
+    const course = useProgress(foundations);
+    const lab = useProgress(labs);
+    if (!readers.length) return <p>No lessons are available on this path yet.</p>;
+    if (course.unavailable || lab.unavailable)
+        return <p>Local marks are unavailable. Choose any available lesson or lab below.</p>;
+    if (!course.data || !lab.data) return <p>Checking reading marks…</p>;
+    const lessons = course.data.completed, experiments = lab.data.completed;
+    const pending = readers.filter(step => !(step.kind === 'lab' ? experiments : lessons).includes(step.id));
+    const next = pending[0];
+    return <div className="cm-resume">
+        <small>{readers.length - pending.length} of {readers.length} available lessons and labs marked in this browser.
+            Planned skills are skipped.</small>
+        {next ? <Link className="action-link" prefetch={false} href={next.href}>
+            {next.optional ? 'Next optional ' + next.kind : 'First unmarked ' + next.kind} · {next.title}
+            <ArrowRight size={16} aria-hidden="true" />
+        </Link> : <p>All available lessons and labs are marked. <Link href="/learn/review" prefetch={false}>Review practice</Link></p>}
+    </div>;
 }

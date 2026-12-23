@@ -227,3 +227,15 @@ main > .learn {
     .study-guide { grid-template-columns: minmax(0, 1fr); }
     .study-guide p a { padding-block: .6rem; }
 }
+.study-path {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: .65rem clamp(1rem, 2.5vw, 1.75rem);
+    border-bottom: 1px solid var(--border);
+}
+.study-path p { color: var(--text-muted); }
+.study-path a { padding-block: .7rem; font-weight: var(--weight-semibold); }

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { concepts, directory, modules, registry } from '../lib/learn/activities/catalog.ts';
 import { empty, readEvidence, submit } from '../lib/learn/activities/evidence.ts';
 import { suggestCheck } from '../lib/learn/activities/suggestion.ts';
-import { curriculum, projects } from '../lib/learn/curriculum/index.ts';
-import { lessonGuide } from '../lib/learn/curriculum/journey.ts';
+import { curriculum, paths, projects } from '../lib/learn/curriculum/index.ts';
+import { planPath } from '../lib/learn/curriculum/graph.ts';
+import { lessonGuide, pathReaders, pathPosition } from '../lib/learn/curriculum/journey.ts';
 
 test('all readers link only their own checks, covering rounds and explicitly associated briefs', () => {
     const seen = new Set();
@@ -50,4 +51,33 @@ test('local suggestions prioritize latest misses, then unattempted checks in aut
     data = readEvidence(JSON.stringify(data), registry);
     assert.equal(current().target, checks[0]);
     assert.equal(suggestCheck(lessonGuide('functions').checks, data.entries).count, 0);
+});
+
+test('path readers follow all ten native plans including prerequisites, optional groups and planned gaps', () => {
+    for (const path of paths) {
+        const { readers, total } = pathReaders(path);
+        const steps = planPath(curriculum, path).flatMap(group => group.steps);
+        assert.equal(total, steps.length);
+        assert.deepEqual(readers.map(r => r.skill), steps.filter(id => curriculum.lookup(id).length));
+        for (const [i, reader] of readers.entries()) {
+            const position = pathPosition(reader.skill, path.id);
+            assert.equal(steps[reader.index], reader.skill);
+            assert.deepEqual(position.current, reader);
+            assert.deepEqual(position.next, readers[i + 1]);
+            const gap = steps.slice(reader.index + 1, position.next?.index);
+            assert.equal(position.gap, gap.length);
+            assert.ok(gap.every(id => !curriculum.lookup(id).length));
+            assert.equal(reader.href, '/learn/' + concepts.find(c => c.id === reader.id).slug + '?path=' + path.id);
+        }
+    }
+    assert.equal(pathPosition('alg-scan', 'beginner').next.optional, true);
+    assert.equal(pathPosition('prog-state', 'backend').gap, 1);
+    assert.equal(pathPosition('prog-functions', 'backend').next, undefined);
+});
+
+test('a path only applies to its own published steps and cannot supply arbitrary links', () => {
+    for (const path of [undefined, ['beginner'], 'unknown', '//example.invalid', 'beginner#practice'])
+        assert.equal(lessonGuide('state', path).position, undefined);
+    assert.equal(lessonGuide('functions', 'beginner').position, undefined);
+    assert.equal(pathPosition('ds-fifo', 'data-structures-algorithms'), undefined);
 });

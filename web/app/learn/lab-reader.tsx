@@ -1,5 +1,5 @@
 import { lessonGuide } from '@/lib/learn/curriculum/journey';
-import { LessonShortcuts, NextSteps } from './guide';
+import { LessonShortcuts, NextSteps, type ReaderProps } from './guide';
 import Link from 'next/link';
 import { ArrowRight, ArrowLeft } from 'lucide-react';
 import { labs, labOutline } from '@/lib/learn/labs';
@@ -16,12 +16,11 @@ export function labPage(slug: string) {
     const index = labs.findIndex(l => l.slug === slug);
     const lesson = labs[index];
     if (!lesson) throw new Error('Unpublished lab');
-    const guide = lessonGuide(slug);
     const previous = labs[index - 1], next = labs[index + 1];
     const prerequisite = [...outline.lessons, ...labOutline.lessons].find(l => l.id === lesson.prerequisite)!;
-    return {
-        metadata: { title: lesson.title + ' · Concept labs · Fieldwork' },
-        Page: () => <article className="lab-reader" key={slug}>
+    async function Page({ searchParams }: ReaderProps) {
+        const guide = lessonGuide(slug, (await searchParams).path);
+        return <article className="lab-reader" key={slug}>
             <header>
                 <div className="lab-path">
                     <Link href="/learn/labs">← Concept labs</Link>
@@ -65,6 +64,7 @@ export function labPage(slug: string) {
                     {next ? 'Next · ' + next.title : 'Review concept labs'} <ArrowRight size={16} />
                 </Link>
             </nav>
-        </article>,
-    };
+        </article>;
+    }
+    return { metadata: { title: lesson.title + ' · Concept labs · Fieldwork' }, Page };
 }

@@ -2,12 +2,16 @@ import Link from 'next/link';
 import { ArrowRight, Waypoints } from 'lucide-react';
 import { NextCheck } from '@/components/learn/next-check';
 import type { lessonGuide } from '@/lib/learn/curriculum/journey';
-import { detail, root, Skills } from '../explore/curriculum/shared';
+import { detail, root, Skills, type Query } from '../explore/curriculum/shared';
 
+export type ReaderProps = { searchParams: Query };
 type Props = { guide: ReturnType<typeof lessonGuide> };
 
-export function LessonShortcuts({ guide: { skill } }: Props) {
+export function LessonShortcuts({ guide: { skill, position } }: Props) {
     return <nav className="lesson-shortcuts" aria-label="Study shortcuts">
+        {position && <Link href={root + '/paths?path=' + position.pathId + '#step-' + skill.id} prefetch={false}>
+            ← {position.title} · Step {position.current.index + 1} of {position.total}{position.current.optional && ' · Optional'}
+        </Link>}
         <Link prefetch={false} href={detail(skill.id)}><Waypoints size={16} aria-hidden="true" />Skill map</Link>
         <a href="#model">Model</a>
         <a href="#practice">Practice</a>
@@ -15,8 +19,18 @@ export function LessonShortcuts({ guide: { skill } }: Props) {
     </nav>;
 }
 
-export function NextSteps({ guide: { skill, checks, assessments, next, briefs } }: Props) {
+export function NextSteps({ guide: { skill, checks, assessments, next, briefs, position } }: Props) {
     return <section className="study-guide panel" id="next-steps" tabIndex={-1} aria-label="Next steps">
+        {position && <nav className="study-path" aria-label="Learning path">
+            <div>
+                <strong>{position.title}</strong>
+                {position.gap > 0 && <p>{position.gap} planned {position.gap === 1 ? 'step has' : 'steps have'} no lesson yet.</p>}
+                {!position.next && <p>This is the last available lesson on this path.</p>}
+            </div>
+            {position.next ? <Link prefetch={false} href={position.next.href}>
+                Next available {position.next.optional ? 'optional ' : ''}{position.next.kind} · {position.next.title} →
+            </Link> : <Link prefetch={false} href={root + '/paths?path=' + position.pathId + '#path'}>Review path →</Link>}
+        </nav>}
         <div className="study-check">
             <NextCheck checks={checks} />
             {assessments.map(round => <Link key={round.id} prefetch={false} href={round.href}>
