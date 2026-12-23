@@ -17,7 +17,9 @@ export function responses(module: Module, run?: Run) {
     });
 }
 
-export function Assessment({ module, concepts }: { module: Module; concepts: Concept[] }) {
+export function Assessment({ module, concepts, origin }: {
+    module: Module; concepts: Concept[]; origin?: { title: string; href: string };
+}) {
     const { ready, data, owner, visit, reset } = useEvidence();
     const [confirm, ask] = useState(false);
     const [round, retry] = useState(0);
@@ -56,6 +58,9 @@ export function Assessment({ module, concepts }: { module: Module; concepts: Con
             <p>Check each response for feedback. Jump between tasks or return to submitted answers later.
                 Answers are visible in the browser. This practice gives no verified qualification or exercise credit.</p>
             <StorageNotice />
+            {origin && <Link className="action-link" prefetch={false} href={origin.href}>
+                ← Return to path step · {origin.title}
+            </Link>}
         </header>
         <div className="assessment-grid">
             <aside className="panel question-map">

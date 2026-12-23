@@ -46,3 +46,11 @@ export function pathPosition(skill: string, requested?: string | string[]) {
         gap: (next?.index ?? total) - current.index - 1,
     };
 }
+
+// Resolve both query fields against the selected round. Never accept a return URL.
+export function assessmentOrigin(round: string, query: Record<string, string | string[] | undefined>) {
+    const skill = query.from;
+    if (typeof skill !== 'string' || !curriculum.lookup(skill).some(r => r.kind === 'assessment' && r.id === round)) return;
+    const position = pathPosition(skill, query.path);
+    if (position) return { title: position.current.title, href: position.current.href + '#next-steps' };
+}

@@ -124,6 +124,26 @@ def paths(browser):
         expect(page.locator('main .study-path')).to_have_count(0)
 
 
+def return_to_path(browser):
+    with visit(browser) as page:
+        calls = guard(page)
+        task(page, 'functions?path=backend')
+        page.locator('main .study-check a[href^="/learn/assessments/"]').press('Enter')
+        card = page.locator('main .round .activity')
+        respond(card, ROUNDS['labs'][0])
+        saved = state(page)
+        back = page.locator('main .assessment-page header a')
+        expect(back).to_have_attribute('href', '/learn/functions?path=backend#next-steps')
+        back.press('Enter')
+        expect(page.locator('main #next-steps')).to_be_in_viewport()
+        expect(page.locator('main .study-path')).to_contain_text('Backend engineering')
+        assert state(page) == saved
+        page.goto('/learn/assessments/labs?path=backend&from=prog-state')
+        expect(card.locator('.feedback')).to_contain_text('Correct')
+        expect(back).to_have_count(0)
+        assert not calls, calls
+
+
 def layout(browser):
     for scheme in ('light', 'dark'):
         with visit(browser, color_scheme=scheme) as page:
@@ -154,7 +174,7 @@ if __name__ == '__main__':
     expect.set_options(timeout=15000)
     with TemporaryDirectory() as tmp, sync_playwright() as pw, fixture('guest', Path(tmp)):
         browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
-        for check in (shortcuts, suggestions, assessment, paths, layout):
+        for check in (shortcuts, suggestions, assessment, paths, return_to_path, layout):
             check(browser)
             print('PASS', check.__name__, flush=True)
         browser.close()

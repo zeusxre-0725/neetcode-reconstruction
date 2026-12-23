@@ -20,6 +20,7 @@ export function LessonShortcuts({ guide: { skill, position } }: Props) {
 }
 
 export function NextSteps({ guide: { skill, checks, assessments, next, briefs, position } }: Props) {
+    const context = position ? '?path=' + position.pathId + '&from=' + skill.id : '';
     return <section className="study-guide panel" id="next-steps" tabIndex={-1} aria-label="Next steps">
         {position && <nav className="study-path" aria-label="Learning path">
             <div>
@@ -33,7 +34,7 @@ export function NextSteps({ guide: { skill, checks, assessments, next, briefs, p
         </nav>}
         <div className="study-check">
             <NextCheck checks={checks} />
-            {assessments.map(round => <Link key={round.id} prefetch={false} href={round.href}>
+            {assessments.map(round => <Link key={round.id} prefetch={false} href={round.href + context}>
                 Module assessment · {round.title} <ArrowRight size={16} aria-hidden="true" />
             </Link>)}
             <small>Practice only. Lesson marks and coding credit are separate.</small>

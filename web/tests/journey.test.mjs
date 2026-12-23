@@ -5,7 +5,7 @@ import { empty, readEvidence, submit } from '../lib/learn/activities/evidence.ts
 import { suggestCheck } from '../lib/learn/activities/suggestion.ts';
 import { curriculum, paths, projects } from '../lib/learn/curriculum/index.ts';
 import { planPath } from '../lib/learn/curriculum/graph.ts';
-import { lessonGuide, pathReaders, pathPosition } from '../lib/learn/curriculum/journey.ts';
+import { assessmentOrigin, lessonGuide, pathReaders, pathPosition } from '../lib/learn/curriculum/journey.ts';
 
 test('all readers link only their own checks, covering rounds and explicitly associated briefs', () => {
     const seen = new Set();
@@ -80,4 +80,13 @@ test('a path only applies to its own published steps and cannot supply arbitrary
         assert.equal(lessonGuide('state', path).position, undefined);
     assert.equal(lessonGuide('functions', 'beginner').position, undefined);
     assert.equal(pathPosition('ds-fifo', 'data-structures-algorithms'), undefined);
+});
+
+test('assessment returns require a single authored path, matching skill and covering round', () => {
+    const from = 'prog-functions', path = 'backend';
+    assert.equal(assessmentOrigin('labs', { from, path }).href, '/learn/functions?path=backend#next-steps');
+    assert.equal(assessmentOrigin('foundations', { from, path }), undefined);
+    for (const query of [{}, { from, path: 'beginner' }, { from: [from], path }, { from, path: [path] },
+        { from: '//untrusted.invalid', path }, { from, path: 'backend&from=ds-sum' }])
+        assert.equal(assessmentOrigin('labs', query), undefined);
 });
