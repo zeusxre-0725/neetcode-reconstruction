@@ -41,6 +41,7 @@ export function Assessment({ module, concepts }: { module: Module; concepts: Con
     if (!ready) return <LoadingState>Opening assessment…</LoadingState>;
     const index = Math.max(0, items.findIndex(item => item.id === run?.cursor));
     const task = items[index];
+    const lesson = concepts.find(c => c.id === task.concept)!;
     const next = results.findIndex((value, i) => !value && i > index);
     const complete = total === items.length;
     function go(i: number) {
@@ -77,6 +78,10 @@ export function Assessment({ module, concepts }: { module: Module; concepts: Con
                     {complete ? <Button variant="primary" onClick={() => summary.current?.focus()}>Review results</Button>
                         : results[index] && <Button variant="primary" onClick={() => go(next >= 0 ? next : results.indexOf(null))}>Next open task</Button>}
                 </div>
+                {results[index] && <p className="meta">
+                    <Link prefetch={false} href={'/learn/' + lesson.slug + '#model'}>Revisit the model · {lesson.title}</Link>
+                    {' '}Only submitted responses carry over. Check edits before leaving.
+                </p>}
             </div>
         </div>
         {complete && <section className="results" tabIndex={-1} ref={summary}>

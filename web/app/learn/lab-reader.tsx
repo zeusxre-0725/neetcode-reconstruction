@@ -1,3 +1,5 @@
+import { lessonGuide } from '@/lib/learn/curriculum/journey';
+import { LessonShortcuts, NextSteps } from './guide';
 import Link from 'next/link';
 import { ArrowRight, ArrowLeft } from 'lucide-react';
 import { labs, labOutline } from '@/lib/learn/labs';
@@ -14,6 +16,7 @@ export function labPage(slug: string) {
     const index = labs.findIndex(l => l.slug === slug);
     const lesson = labs[index];
     if (!lesson) throw new Error('Unpublished lab');
+    const guide = lessonGuide(slug);
     const previous = labs[index - 1], next = labs[index + 1];
     const prerequisite = [...outline.lessons, ...labOutline.lessons].find(l => l.id === lesson.prerequisite)!;
     return {
@@ -23,13 +26,14 @@ export function labPage(slug: string) {
                 <div className="lab-path">
                     <Link href="/learn/labs">← Concept labs</Link>
                     <span>Lab {index + 1} of {labs.length} · {lesson.minutes} min</span>
-                    <span>Builds on <Link href={'/learn/' + prerequisite.slug}>{prerequisite.title}</Link></span>
+                    <span>Course preparation · <Link href={'/learn/' + prerequisite.slug}>{prerequisite.title}</Link></span>
                 </div>
                 <h1>{lesson.title}</h1>
                 <p>{lesson.motivation}</p>
                 <details><summary>Learning objectives</summary>
                     <ul>{lesson.objectives.map(goal => <li key={goal}>{goal}</li>)}</ul>
                 </details>
+                <LessonShortcuts guide={guide} />
             </header>
             <p className="mental-model">{lesson.concept}</p>
             <Studio key={slug} slug={slug} experiment={lesson.experiment} />
@@ -52,6 +56,7 @@ export function labPage(slug: string) {
                     <LocalProgress course={labOutline} lesson={slug} />
                 </aside>
             </div>
+            <NextSteps guide={guide} />
             <nav className="lesson-nav" aria-label="Lesson navigation">
                 <Link href={previous ? '/learn/' + previous.slug : '/learn'}>
                     <ArrowLeft size={16} />{previous ? 'Previous · ' + previous.title : 'Programming Foundations'}

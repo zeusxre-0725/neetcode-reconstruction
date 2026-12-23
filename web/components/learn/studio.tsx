@@ -116,7 +116,7 @@ export function Studio({ slug, experiment }: { slug: string; experiment: string 
     }, [model, input]);
     const end = scenes.length - 1;
     const { step, playing, play, speed, setSpeed, go } = usePlayback(end);
-    return <section className="panel studio" aria-label="Concept laboratory">
+    return <section className="panel studio" id="model" tabIndex={-1} aria-label="Concept laboratory">
         <header><h2><FlaskConical size={18} aria-hidden="true" /> Experiment</h2>
             <small>Guided simulation · No code runs</small></header>
         <p>{experiment}</p>

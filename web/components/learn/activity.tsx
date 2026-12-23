@@ -103,7 +103,7 @@ export function ActivityCard({ task, module, saved, initialHints = 0 }: {
         check(true);
         requestAnimationFrame(() => feedback.current?.focus());
     }
-    return <section className="panel activity" data-kind={task.kind} id={task.id} aria-labelledby={task.id + '-title'}>
+    return <section className="panel activity" tabIndex={-1} data-kind={task.kind} id={task.id} aria-labelledby={task.id + '-title'}>
         <div className="task-title">
             <div className="eyebrow"><Braces size={17} aria-hidden="true" />{labels[task.kind]} · {task.difficulty}</div>
             <h2 ref={heading} tabIndex={-1} id={task.id + '-title'}>{task.objective}</h2>
@@ -148,7 +148,7 @@ export function ActivityCard({ task, module, saved, initialHints = 0 }: {
 export function Practice({ items }: { items: Activity[] }) {
     const { owner } = useEvidence();
     return <>
-        <div className="practice-heading" id="practice">
+        <div className="practice-heading" tabIndex={-1} id="practice">
             <h2>Practice this concept</h2>
             <StorageNotice />
             <Link href="/learn/review" prefetch={false}>Review previous attempts →</Link>

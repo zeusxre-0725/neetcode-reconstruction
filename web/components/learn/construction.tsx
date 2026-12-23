@@ -20,7 +20,7 @@ function Sequence({ id, block }: { id: string; block: ConstructionTask }) {
         setChecked(false);
         setOrder(next);
     }
-    return <section id={id} className="panel construction" aria-label="Build the sequence">
+    return <section id={id} tabIndex={-1} className="panel construction" aria-label="Build the sequence">
         <h2>Build the sequence</h2>
         <p>{block.prompt}</p>
         <p>Choose each instruction in the order it should run.</p>

@@ -142,7 +142,7 @@ function Stepper({ initial }: { initial: Model }) {
 
 export function Lab({ block }: { block: Extract<Block, { type: 'lab' }> }) {
     const { activity, title, experiment } = block;
-    return <section className="panel lab">
+    return <section className="panel lab" id="model" tabIndex={-1}>
         <h2><SlidersHorizontal size={18} aria-hidden="true" />{title}</h2>
         {activity.kind === 'growth' ? <GrowthChart initial={activity.size} /> : <Stepper initial={activity} />}
         <p className="experiment"><strong>Experiment</strong> {experiment}</p>

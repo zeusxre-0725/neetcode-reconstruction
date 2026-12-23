@@ -1,3 +1,5 @@
+import { lessonGuide } from '@/lib/learn/curriculum/journey';
+import { LessonShortcuts, NextSteps } from './guide';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { Practice } from '@/components/learn/activity';
@@ -16,8 +18,9 @@ import { LocalProgress } from '@/components/learn/progress';
 async function PracticeLink({ reference }: { reference: keyof typeof practice }) {
     const { track, slug, title } = practice[reference];
     const page = await published<Page<Row>>(problemQuery(track, { q: title })).catch(() => null);
-    const exercise = page?.items.find(item => item.slug === slug);
-    if (!exercise) return null;
+    const exercise = Array.isArray(page?.items) && page.items.find(item => item?.slug === slug && typeof item.title === 'string' && item.title.trim());
+    if (!exercise) return <p className="meta">Coding practice is unavailable right now. You can still
+        complete the lesson and try the module assessment.</p>;
     return <Link className="action-link" href={exerciseHref(slug, track, false, {})}>
         <Code2 size={17} aria-hidden="true" /> Practice {exercise.title}
     </Link>;
@@ -48,6 +51,7 @@ export function lessonPage(slug: string) {
 }
 
 function Reader({ index, lesson }: { index: number; lesson: Lesson }) {
+    const guide = lessonGuide(lesson.id);
     const previous = course.lessons[index - 1], next = course.lessons[index + 1];
     const prerequisite = course.lessons.find(item => item.id === lesson.prerequisite);
     return <div key={lesson.id}>
@@ -57,11 +61,12 @@ function Reader({ index, lesson }: { index: number; lesson: Lesson }) {
                 <div className="eyebrow">Lesson {index + 1} of {course.lessons.length} · {lesson.minutes} min estimated</div>
                 <h1>{lesson.title}</h1>
                 <p>{lesson.motivation}</p>
+                <LessonShortcuts guide={guide} />
             </header>
             <aside className="panel study-side goals">
                 <h2>Learning objectives</h2>
                 <ul>{lesson.objectives.map(goal => <li key={goal}>{goal}</li>)}</ul>
-                {prerequisite ? <p>Builds on <Link href={'/learn/' + prerequisite.slug}>{prerequisite.title}</Link></p>
+                {prerequisite ? <p>Course preparation · <Link href={'/learn/' + prerequisite.slug}>{prerequisite.title}</Link></p>
                     : <p>No prior coding required.</p>}
             </aside>
             <div className="lesson-body">
@@ -76,6 +81,7 @@ function Reader({ index, lesson }: { index: number; lesson: Lesson }) {
                 <LocalProgress course={outline} lesson={lesson.id} />
             </aside>
         </article>
+        <NextSteps guide={guide} />
         <nav className="lesson-nav" aria-label="Lesson navigation">
             {previous && <Link href={'/learn/' + previous.slug}><ArrowLeft size={16} /> Previous · {previous.title}</Link>}
             <Link href={next ? '/learn/' + next.slug : '/learn'}>{next ? 'Next · ' + next.title : 'Review module'} <ArrowRight size={16} /></Link>
