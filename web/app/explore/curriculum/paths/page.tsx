@@ -1,4 +1,5 @@
 import { PathResume } from '@/components/learn/progress';
+import { StudyFragment } from '@/components/learn/study-fragment';
 import { outline } from '@/lib/learn/foundations';
 import { labOutline } from '@/lib/learn/labs';
 import { pathReaders } from '@/lib/learn/curriculum/journey';
@@ -22,7 +23,8 @@ export default async function Paths({ searchParams }: { searchParams: Query }) {
                 {paths.map(p => <Link key={p.id} href={root + '/paths?path=' + p.id + '#path'} prefetch={false}
                     aria-current={p.id === path.id ? 'page' : undefined}>{p.title}</Link>)}
             </nav>
-            <section id="path" className="cm-plan">
+            <section id="path" className="cm-plan" tabIndex={-1}>
+                <StudyFragment key={path.id} />
                 <h2>{path.title}</h2>
                 <p>{path.goal}</p>
                 <div className="cm-sample">

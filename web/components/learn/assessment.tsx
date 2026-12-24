@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import type { assessmentOrigin } from '@/lib/learn/curriculum/journey';
 import { Check, RotateCcw } from 'lucide-react';
 import type { Concept, Module } from '@/lib/learn/activities/catalog';
 import { evaluate } from '@/lib/learn/activities/engine';
@@ -19,7 +20,7 @@ export function responses(module: Module, run?: Run) {
 }
 
 export function Assessment({ module, concepts, origin }: {
-    module: Module; concepts: Concept[]; origin?: { title: string; href: string };
+    module: Module; concepts: Concept[]; origin?: ReturnType<typeof assessmentOrigin>;
 }) {
     const { ready, data, owner, visit, reset } = useEvidence();
     const [confirm, ask] = useState(false);
@@ -37,7 +38,7 @@ export function Assessment({ module, concepts, origin }: {
         const target = items.find(item => item.id === location.hash.slice(1));
         if (target) {
             visit(id, target.id);
-            history.replaceState(history.state, '', location.pathname);
+            history.replaceState(history.state, '', location.pathname + location.search);
         }
     }, [ready, id, items]);
 
@@ -86,7 +87,9 @@ export function Assessment({ module, concepts, origin }: {
                         : results[index] && <Button variant="primary" onClick={() => go(next >= 0 ? next : results.indexOf(null))}>Next open task</Button>}
                 </div>
                 {results[index] && <p className="meta">
-                    <Link prefetch={false} href={'/learn/' + lesson.slug + '#model'}>Revisit the model · {lesson.title}</Link>
+                    <Link prefetch={false} href={origin?.models[lesson.id] ?? '/learn/' + lesson.slug + '#model'}>
+                        Revisit the model · {lesson.title}
+                    </Link>
                     {' '}Only submitted responses carry over. Check edits before leaving.
                 </p>}
             </div>

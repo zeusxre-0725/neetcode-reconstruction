@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Waypoints } from 'lucide-react';
 import { NextCheck } from '@/components/learn/next-check';
+import { StudyFragment } from '@/components/learn/study-fragment';
 import type { lessonGuide } from '@/lib/learn/curriculum/journey';
 import { detail, root, Skills, type Query } from '../explore/curriculum/shared';
 
@@ -22,6 +23,7 @@ export function LessonShortcuts({ guide: { skill, position } }: Props) {
 export function NextSteps({ guide: { skill, checks, assessments, next, briefs, position } }: Props) {
     const context = position ? '?path=' + position.pathId + '&from=' + skill.id : '';
     return <section className="study-guide panel" id="next-steps" tabIndex={-1} aria-label="Next steps">
+        <StudyFragment key={skill.id} />
         {position && <nav className="study-path" aria-label="Learning path">
             <div>
                 <strong>{position.title}</strong>

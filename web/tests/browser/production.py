@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from regression import HOST, WEB, service
+from journey import fragments
 
 
 def measure(browser, origin, path):
@@ -122,4 +123,6 @@ if __name__ == '__main__':
         for path in ('/dashboard', '/learn/binary-search', '/learn/functions', '/learn/sorting'):
             measure(browser, origin, path)
         smoke(browser, origin)
+        fragments(browser, origin)
+        print('PASS production desktop and mobile fragments')
         browser.close()

@@ -49,8 +49,14 @@ export function pathPosition(skill: string, requested?: string | string[]) {
 
 // Resolve both query fields against the selected round. Never accept a return URL.
 export function assessmentOrigin(round: string, query: Record<string, string | string[] | undefined>) {
-    const skill = query.from;
-    if (typeof skill !== 'string' || !curriculum.lookup(skill).some(r => r.kind === 'assessment' && r.id === round)) return;
-    const position = pathPosition(skill, query.path);
-    if (position) return { title: position.current.title, href: position.current.href + '#next-steps' };
+    const path = paths.find(p => p.id === query.path);
+    if (!path || typeof query.from !== 'string') return;
+    // A resumed assessment can be on a different concept from the entry step.
+    // Only offer path context for models that belong to both this path and round.
+    const covered = pathReaders(path).readers.filter(reader =>
+        curriculum.lookup(reader.skill).some(r => r.kind === 'assessment' && r.id === round));
+    const current = covered.find(reader => reader.skill === query.from);
+    if (!current) return;
+    const models = Object.fromEntries(covered.map(reader => [reader.id, reader.href + '#model']));
+    return { title: current.title, href: current.href + '#next-steps', models };
 }

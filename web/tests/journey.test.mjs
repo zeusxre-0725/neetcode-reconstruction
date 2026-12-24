@@ -90,3 +90,13 @@ test('assessment returns require a single authored path, matching skill and cove
         { from: '//untrusted.invalid', path }, { from, path: 'backend&from=ds-sum' }])
         assert.equal(assessmentOrigin('labs', query), undefined);
 });
+
+test('model revisits only carry the validated path to a reader on that path and in the round', () => {
+    const backend = assessmentOrigin('labs', { path: 'backend', from: 'prog-functions' });
+    assert.equal(backend.models.functions, '/learn/functions?path=backend#model');
+    assert.equal(backend.models.recursion, undefined);
+    assert.equal(backend.models.state, undefined);
+    const beginner = assessmentOrigin('foundations', { path: 'beginner', from: 'prog-state' });
+    assert.equal(beginner.models.branch, '/learn/conditions?path=beginner#model');
+    assert.equal(assessmentOrigin('labs', { path: 'unknown', from: 'prog-functions' }), undefined);
+});

@@ -220,6 +220,7 @@ main > .learn {
     gap: .6rem;
 }
 .study-guide .eyebrow { margin: 0; }
+.learn :is(#next-steps, #model, #practice):focus { outline: var(--focus-ring); outline-offset: 3px; }
 .study-check { background: var(--accent-soft); border-radius: var(--radius); }
 .study-check > a:last-of-type { border-top: 1px solid var(--border-strong); padding-top: .6rem; }
 .study-guide p a { display: inline-block; max-width: 100%; padding-block: .25rem; }

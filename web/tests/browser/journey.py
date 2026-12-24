@@ -8,7 +8,8 @@ from playwright.sync_api import expect, sync_playwright
 
 from activities import LESSONS, ROUNDS, guard, respond, state, task
 from curriculum import button, link
-from design_system import fixture, tab_to, visit
+from design_system import BASE_URL, fixture, tab_to, visit
+from regression import VIEWPORTS
 
 
 def shortcuts(browser):
@@ -127,11 +128,21 @@ def paths(browser):
 def return_to_path(browser):
     with visit(browser) as page:
         calls = guard(page)
-        task(page, 'functions?path=backend')
-        page.locator('main .study-check a[href^="/learn/assessments/"]').press('Enter')
+        page.goto('/explore/curriculum/paths?path=backend')
+        page.locator('main #step-prog-functions a.action-link').press('Enter')
+        assessment_link = page.locator('main .study-check a[href^="/learn/assessments/"]')
+        assessment_link.press('Enter')
         card = page.locator('main .round .activity')
         respond(card, ROUNDS['labs'][0])
         saved = state(page)
+        model = page.locator('main .round a[href$="#model"]')
+        expect(model).to_have_attribute('href', '/learn/functions?path=backend#model')
+        model.press('Enter')
+        expect(page.locator('main #model')).to_be_focused()
+        expect(assessment_link).to_have_attribute('href', '/learn/assessments/labs?path=backend&from=prog-functions')
+        assessment_link.press('Enter')
+        expect(card.locator('.feedback')).to_contain_text('Correct')
+        assert state(page) == saved
         back = page.locator('main .assessment-page header a')
         expect(back).to_have_attribute('href', '/learn/functions?path=backend#next-steps')
         back.press('Enter')
@@ -141,7 +152,56 @@ def return_to_path(browser):
         page.goto('/learn/assessments/labs?path=backend&from=prog-state')
         expect(card.locator('.feedback')).to_contain_text('Correct')
         expect(back).to_have_count(0)
+        expect(model).to_have_attribute('href', '/learn/functions#model')
         assert not calls, calls
+
+
+def fragments(browser, origin=BASE_URL):
+    lesson = '/learn/functions?path=backend#next-steps'
+    path = '/explore/curriculum/paths?path=backend#step-prog-functions'
+    assessment = '/learn/assessments/labs?path=backend&from=prog-functions'
+
+    def destination(page, route):
+        expect(page).to_have_url(origin + route)
+        target = page.locator('main #' + route.split('#')[1])
+        expect(target).to_be_focused()
+        expect(target).to_be_in_viewport()
+        if route == path:
+            assert target.evaluate("el => getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'")
+        else:
+            assert target.evaluate("el => getComputedStyle(el).outlineStyle !== 'none'")
+
+    for device, viewport in VIEWPORTS.items():
+        mobile = device == 'mobile'
+        context = browser.new_context(base_url=origin, viewport=viewport, is_mobile=mobile, has_touch=mobile)
+        try:
+            page = context.new_page()
+            for route, source, selector in [
+                (lesson, assessment, 'main .assessment-page header a'),
+                (path, lesson, 'main .lesson-shortcuts a[href*="#step-"]'),
+            ]:
+                page.goto(route)
+                destination(page, route)
+                page.evaluate('window.scrollTo(0, 0)')
+                page.reload()
+                destination(page, route)
+                page.goto(source)
+                anchor = page.locator(selector)
+                expect(anchor).to_have_attribute('href', route)
+                with page.expect_popup() as opened:
+                    anchor.evaluate("a => { window.open(a.href, '_blank') }")
+                tab = opened.value
+                destination(tab, route)
+                tab.close()
+                if mobile:
+                    anchor.tap()
+                else:
+                    anchor.press('Enter')
+                destination(page, route)
+                page.go_back()
+                expect(page).to_have_url(origin + source)
+        finally:
+            context.close()
 
 
 def layout(browser):
@@ -174,7 +234,7 @@ if __name__ == '__main__':
     expect.set_options(timeout=15000)
     with TemporaryDirectory() as tmp, sync_playwright() as pw, fixture('guest', Path(tmp)):
         browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
-        for check in (shortcuts, suggestions, assessment, paths, return_to_path, layout):
+        for check in (shortcuts, suggestions, assessment, paths, return_to_path, fragments, layout):
             check(browser)
             print('PASS', check.__name__, flush=True)
         browser.close()

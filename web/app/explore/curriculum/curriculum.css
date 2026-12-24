@@ -142,5 +142,5 @@
 .cm :where(form, .button, .input, .select, .action-link, .pill) { min-width: 0; max-width: 100%; white-space: normal; }
 .cm-filters label { grid-template-columns: minmax(0,1fr); }
 .cm-plan li[id] { scroll-margin-top: 6rem; }
-.cm-plan li:target { background: var(--accent-soft); }
+.cm-plan li[id]:is(:target, :focus-within) { background: var(--accent-soft); }
 .cm-resume .action-link { min-height: 2.75rem; padding-block: .5rem; }
