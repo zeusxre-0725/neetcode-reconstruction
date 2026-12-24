@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import type { assessmentOrigin } from '@/lib/learn/curriculum/journey';
 import { Check, RotateCcw } from 'lucide-react';
 import type { Concept, Module } from '@/lib/learn/activities/catalog';
 import { evaluate } from '@/lib/learn/activities/engine';
@@ -17,7 +19,9 @@ export function responses(module: Module, run?: Run) {
     });
 }
 
-export function Assessment({ module, concepts }: { module: Module; concepts: Concept[] }) {
+export function Assessment({ module, concepts, origin }: {
+    module: Module; concepts: Concept[]; origin?: ReturnType<typeof assessmentOrigin>;
+}) {
     const { ready, data, owner, visit, reset } = useEvidence();
     const [confirm, ask] = useState(false);
     const [round, retry] = useState(0);
@@ -34,18 +38,20 @@ export function Assessment({ module, concepts }: { module: Module; concepts: Con
         const target = items.find(item => item.id === location.hash.slice(1));
         if (target) {
             visit(id, target.id);
-            history.replaceState(history.state, '', location.pathname);
+            history.replaceState(history.state, '', location.pathname + location.search);
         }
     }, [ready, id, items]);
 
     if (!ready) return <LoadingState>Opening assessment…</LoadingState>;
     const index = Math.max(0, items.findIndex(item => item.id === run?.cursor));
     const task = items[index];
+    const lesson = concepts.find(c => c.id === task.concept)!;
     const next = results.findIndex((value, i) => !value && i > index);
     const complete = total === items.length;
     function go(i: number) {
-        visit(id, items[i].id);
-        requestAnimationFrame(() => title.current?.focus());
+        // Commit the new task heading before focusing it, within this action.
+        flushSync(() => visit(id, items[i].id));
+        title.current?.focus();
     }
     return <div className="assessment-page">
         <Link className="back" href={module.back}>← Module overview</Link>
@@ -55,6 +61,9 @@ export function Assessment({ module, concepts }: { module: Module; concepts: Con
             <p>Check each response for feedback. Jump between tasks or return to submitted answers later.
                 Answers are visible in the browser. This practice gives no verified qualification or exercise credit.</p>
             <StorageNotice />
+            {origin && <Link className="action-link" prefetch={false} href={origin.href}>
+                ← Return to path step · {origin.title}
+            </Link>}
         </header>
         <div className="assessment-grid">
             <aside className="panel question-map">
@@ -77,6 +86,12 @@ export function Assessment({ module, concepts }: { module: Module; concepts: Con
                     {complete ? <Button variant="primary" onClick={() => summary.current?.focus()}>Review results</Button>
                         : results[index] && <Button variant="primary" onClick={() => go(next >= 0 ? next : results.indexOf(null))}>Next open task</Button>}
                 </div>
+                {results[index] && <p className="meta">
+                    <Link prefetch={false} href={origin?.models[lesson.id] ?? '/learn/' + lesson.slug + '#model'}>
+                        Revisit the model · {lesson.title}
+                    </Link>
+                    {' '}Only submitted responses carry over. Check edits before leaving.
+                </p>}
             </div>
         </div>
         {complete && <section className="results" tabIndex={-1} ref={summary}>

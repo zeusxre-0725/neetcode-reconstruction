@@ -69,9 +69,30 @@ def respond(card, answer):
             card.locator('.task-controls .task-actions').first.get_by_role('button').nth(n).press('Space')
     else:
         for i, n in enumerate(answer):
-            card.locator('.option-set').nth(i).get_by_role('radio').nth(n).press('Space')
+            radio = card.locator('.option-set').nth(i).get_by_role('radio').nth(n)
+            radio.press('Space')
+            expect(radio).to_be_checked()
     button(card, 'Check response').press('Enter')
+    expect(card.locator('.task-response')).to_be_focused()
     expect(card.locator('.task-response [role=status]')).to_contain_text('Correct')
+
+
+def keyboard_focus(browser):
+    with visit(browser) as page:
+        task(page, 'assessments/labs')
+        # Move focus as soon as the new controls appear, before the next paint.
+        # Neither a late heading focus nor a late feedback focus may steal Space.
+        for action in ('Task 2, open', 'Check response'):
+            button(page, action).evaluate("""async button => {
+                button.click()
+                await Promise.resolve()
+                document.querySelector('main .round input[type=radio]').focus()
+                await new Promise(requestAnimationFrame)
+            }""")
+            radio = page.locator('main .round input[type=radio]').first
+            expect(radio).to_be_focused()
+        page.keyboard.press('Space')
+        expect(radio).to_be_checked()
 
 
 def lessons(browser):
@@ -145,6 +166,7 @@ def rounds(browser):
             expect(button(card, 'Check response')).to_be_enabled()
             respond(card, answers[0])
             button(page, 'Next task').click()
+            expect(page.locator('.round > h2')).to_be_focused()
             button(card, 'Hint 1 of 3').click()
             page.goto('/dashboard')
             link(page, 'Continue a module assessment').click()
@@ -156,11 +178,13 @@ def rounds(browser):
             button(page, 'Previous task').click()
             expect(card.locator('.feedback')).to_contain_text('Correct')
             button(page, 'Task 2, open').click()
+            expect(page.locator('.round > h2')).to_be_focused()
             if module == 'foundations':
                 capture(page.locator('.assessment-page'), '08-assessment')
             for i in range(1, len(answers)):
                 if i > 1:
                     button(page, 'Next open task').click()
+                    expect(page.locator('.round > h2')).to_be_focused()
                 if i == 2 and module == 'foundations':
                     card.get_by_role('radio').nth(1).check()
                     button(card, 'Check response').click()
@@ -323,7 +347,7 @@ if __name__ == '__main__':
     expect.set_options(timeout=15000)
     with TemporaryDirectory() as tmp, sync_playwright() as pw, fixture('guest', Path(tmp)):
         browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
-        for check in (lessons, hints, rounds, account, storage, mobile, layouts):
+        for check in (keyboard_focus, lessons, hints, rounds, account, storage, mobile, layouts):
             check(browser)
             print('PASS', check.__name__, flush=True)
         browser.close()

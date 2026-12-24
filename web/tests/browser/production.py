@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from regression import HOST, WEB, service
+from journey import fragments
 
 
 def measure(browser, origin, path):
@@ -63,6 +64,9 @@ def smoke(browser, origin):
         expect(page.get_by_role('button', name='Retry account')).to_be_attached()
         expect(page.locator('.lab')).to_have_count(1)
         expect(page.locator('.lab')).to_be_visible()
+        if slug in ('conditions', 'traversal'):
+            expect(page.locator('main')).to_contain_text('Coding practice is unavailable')
+            expect(page.locator('main a[href^="/exercises/"]')).to_have_count(0)
         expect(page.locator('.fixture-banner')).to_have_count(0)
     expect(page.locator('.growth-table')).to_be_visible()
     for slug in ('functions', 'recursion', 'references', 'dynamic-arrays', 'linked-lists', 'stacks-queues', 'sorting'):
@@ -119,4 +123,6 @@ if __name__ == '__main__':
         for path in ('/dashboard', '/learn/binary-search', '/learn/functions', '/learn/sorting'):
             measure(browser, origin, path)
         smoke(browser, origin)
+        fragments(browser, origin)
+        print('PASS production desktop and mobile fragments')
         browser.close()

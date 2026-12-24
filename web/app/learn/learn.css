@@ -191,3 +191,52 @@ main > .learn {
 .construction ol { margin: 0; padding-left: 1.5rem; }
 .construction code { font: .875rem var(--font-mono); }
 .construction .feedback { margin: .85rem 0 0; }
+.lesson-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    margin-top: .65rem;
+    font-size: var(--text-sm);
+}
+.lesson-shortcuts a, .study-check > a {
+    display: inline-flex;
+    gap: .4rem;
+    align-items: center;
+    min-height: 2.75rem;
+    font-weight: var(--weight-semibold);
+}
+.study-guide {
+    margin-top: 1.5rem;
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    font-size: var(--text-sm);
+    line-height: 1.65;
+}
+.study-guide > div {
+    min-width: 0;
+    padding: clamp(1rem, 2.5vw, 1.75rem);
+    display: grid;
+    align-content: start;
+    gap: .6rem;
+}
+.study-guide .eyebrow { margin: 0; }
+.learn :is(#next-steps, #model, #practice):focus { outline: var(--focus-ring); outline-offset: 3px; }
+.study-check { background: var(--accent-soft); border-radius: var(--radius); }
+.study-check > a:last-of-type { border-top: 1px solid var(--border-strong); padding-top: .6rem; }
+.study-guide p a { display: inline-block; max-width: 100%; padding-block: .25rem; }
+@media (max-width: 48rem) {
+    .study-guide { grid-template-columns: minmax(0, 1fr); }
+    .study-guide p a { padding-block: .6rem; }
+}
+.study-path {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: .65rem clamp(1rem, 2.5vw, 1.75rem);
+    border-bottom: 1px solid var(--border);
+}
+.study-path p { color: var(--text-muted); }
+.study-path a { padding-block: .7rem; font-weight: var(--weight-semibold); }

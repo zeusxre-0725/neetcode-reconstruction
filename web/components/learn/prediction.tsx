@@ -19,7 +19,7 @@ function PredictionForm({ id, question, title = 'Predict the outcome' }: { id: s
         setAnswer(value);
         submit(false);
     }
-    return <form id={id} className="prediction" onSubmit={event => { event.preventDefault(); if (!submitted && ready) { submit(true); record(id, correct); } }}>
+    return <form id={id} tabIndex={-1} className="prediction" onSubmit={event => { event.preventDefault(); if (!submitted && ready) { submit(true); record(id, correct); } }}>
         <fieldset>
             <legend>{title}</legend>
             <p>{question.prompt}</p>

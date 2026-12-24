@@ -41,9 +41,11 @@ export function Skills({ ids }: { ids: string[] }) {
     return ids.map((id,i) => <span key={id}>{i > 0 && ' · '}<Skill id={id} /></span>);
 }
 
-export function Start({ node }: { node: Competency }) {
+export function Start({ node, path }: { node: Competency; path?: string }) {
     const resource = g.lookup(node.id).find(r => r.kind === 'lesson' || r.kind === 'lab');
-    return resource && <Link className="action-link" prefetch={false} href={resource.href}>
+    return resource && <Link className="action-link" prefetch={false}
+        aria-label={path ? 'Open ' + resource.kind + ' · ' + resource.title : undefined}
+        href={resource.href + (path ? '?path=' + path : '')}>
         <BookOpen size={16} aria-hidden="true" /> Open {resource.kind} <ArrowRight size={15} aria-hidden="true" />
     </Link>;
 }

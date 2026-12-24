@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowUp, Braces, Lightbulb, Undo2 } from 'lucide-react';
 import { construct, evaluate, type Activity, type Operation } from '@/lib/learn/activities/engine';
 import { Button, Feedback, IconButton } from '../ui';
@@ -99,11 +100,15 @@ export function ActivityCard({ task, module, saved, initialHints = 0 }: {
     }
     function send() {
         const outcome = evaluate(task, answer);
-        if (outcome.valid) record(task.id, outcome.correct, hints, outcome.misconception, module, answer);
-        check(true);
-        requestAnimationFrame(() => feedback.current?.focus());
+        // Announce the updated result in this interaction, before the learner
+        // can focus another control. A queued frame could steal the next key.
+        flushSync(() => {
+            if (outcome.valid) record(task.id, outcome.correct, hints, outcome.misconception, module, answer);
+            check(true);
+        });
+        feedback.current?.focus();
     }
-    return <section className="panel activity" data-kind={task.kind} id={task.id} aria-labelledby={task.id + '-title'}>
+    return <section className="panel activity" tabIndex={-1} data-kind={task.kind} id={task.id} aria-labelledby={task.id + '-title'}>
         <div className="task-title">
             <div className="eyebrow"><Braces size={17} aria-hidden="true" />{labels[task.kind]} · {task.difficulty}</div>
             <h2 ref={heading} tabIndex={-1} id={task.id + '-title'}>{task.objective}</h2>
@@ -148,7 +153,7 @@ export function ActivityCard({ task, module, saved, initialHints = 0 }: {
 export function Practice({ items }: { items: Activity[] }) {
     const { owner } = useEvidence();
     return <>
-        <div className="practice-heading" id="practice">
+        <div className="practice-heading" tabIndex={-1} id="practice">
             <h2>Practice this concept</h2>
             <StorageNotice />
             <Link href="/learn/review" prefetch={false}>Review previous attempts →</Link>
