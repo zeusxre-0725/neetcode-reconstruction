@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Check, RotateCcw } from 'lucide-react';
 import type { Concept, Module } from '@/lib/learn/activities/catalog';
 import { evaluate } from '@/lib/learn/activities/engine';
@@ -47,8 +48,9 @@ export function Assessment({ module, concepts, origin }: {
     const next = results.findIndex((value, i) => !value && i > index);
     const complete = total === items.length;
     function go(i: number) {
-        visit(id, items[i].id);
-        requestAnimationFrame(() => title.current?.focus());
+        // Commit the new task heading before focusing it, within this action.
+        flushSync(() => visit(id, items[i].id));
+        title.current?.focus();
     }
     return <div className="assessment-page">
         <Link className="back" href={module.back}>← Module overview</Link>
